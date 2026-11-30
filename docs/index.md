@@ -4,7 +4,7 @@ firstpage:
 lastpage:
 ---
 
-```{project-logo} _static/img/ale-text.png
+```{project-logo} _static/img/ale-text-transparent.png
 :alt: Arcade Learning Environment Logo
 :class: farama-black-logo-invert
 ```
