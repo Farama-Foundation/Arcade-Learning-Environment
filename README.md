@@ -3,7 +3,7 @@
 
 <p align="center">
     <a href="https://ale.farama.org/" target = "_blank">
-    <img src="https://raw.githubusercontent.com/Farama-Foundation/Arcade-Learning-Environment/main/docs/_static/img/ale-text.png" width="500px" />
+    <img src="https://raw.githubusercontent.com/Farama-Foundation/Arcade-Learning-Environment/main/readme-logo-grey.png" width="500px" />
 </a>
 </p>
 
