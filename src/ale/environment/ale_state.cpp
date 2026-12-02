@@ -64,31 +64,36 @@ static constexpr int kStateFormatV2 = -0x0A1E0002;
 
 ALEState::ALEState(const std::string& serialized) {
   Deserializer des(serialized);
-  int first = des.getInt();
-  if (first == kStateFormatV2) {
-    for (int i = 0; i < 4; i++) {
-      this->m_paddle[i] = des.getInt();
+  try {
+    int first = des.getInt();
+    if (first == kStateFormatV2) {
+      for (int i = 0; i < 4; i++) {
+        this->m_paddle[i] = des.getInt();
+      }
+      this->m_frame_number = des.getInt();
+      this->m_episode_frame_number = des.getInt();
+      this->m_mode = des.getInt();
+      this->m_difficulty = des.getInt();
+      this->m_num_players = des.getInt();
+    } else {
+      // Legacy (pre-multiplayer) format: two paddle values, no player count.
+      this->m_paddle[0] = first;
+      this->m_paddle[1] = des.getInt();
+      this->m_paddle[2] = PADDLE_DEFAULT_VALUE;
+      this->m_paddle[3] = PADDLE_DEFAULT_VALUE;
+      this->m_frame_number = des.getInt();
+      this->m_episode_frame_number = des.getInt();
+      this->m_mode = des.getInt();
+      this->m_difficulty = des.getInt();
+      this->m_num_players = 1;
     }
-    this->m_frame_number = des.getInt();
-    this->m_episode_frame_number = des.getInt();
-    this->m_mode = des.getInt();
-    this->m_difficulty = des.getInt();
-    this->m_num_players = des.getInt();
-  } else {
-    // Legacy (pre-multiplayer) format: two paddle values, no player count.
-    this->m_paddle[0] = first;
-    this->m_paddle[1] = des.getInt();
-    this->m_paddle[2] = PADDLE_DEFAULT_VALUE;
-    this->m_paddle[3] = PADDLE_DEFAULT_VALUE;
-    this->m_frame_number = des.getInt();
-    this->m_episode_frame_number = des.getInt();
-    this->m_mode = des.getInt();
-    this->m_difficulty = des.getInt();
-    this->m_num_players = 1;
+    this->m_serialized_state = des.getString();
+    this->m_paddle_min = des.getInt();
+    this->m_paddle_max = des.getInt();
+  } catch (const char*) {
+    // The Deserializer reports truncated or corrupt data by throwing a C string.
+    throw std::runtime_error("Failed to deserialize ALEState; the data is truncated or corrupt");
   }
-  this->m_serialized_state = des.getString();
-  this->m_paddle_min = des.getInt();
-  this->m_paddle_max = des.getInt();
 }
 
 /** Restores ALE to the given previously saved state. */
@@ -99,23 +104,30 @@ void ALEState::load(OSystem* osystem, RomSettings* settings, Random* rng, std::s
   // Deserialize the stored string into the emulator state
   Deserializer deser(rhs.m_serialized_state);
 
+  // A failed load leaves the emulator partially restored, so it must not pass silently.
+  // Games that gained multiplayer support serialize additional fields, so their
+  // states cannot be exchanged with ALE releases from before multiplayer support.
+  const char* incompatible =
+      "Failed to restore emulator state; it may be corrupted, or have been saved by an "
+      "incompatible ALE version or for a different ROM";
+  if (!osystem->console().system().loadState(md5, deser)) {
+    throw std::runtime_error(incompatible);
+  }
   try {
-    osystem->console().system().loadState(md5, deser);
     settings->loadState(deser);
     bool rng_included = deser.getBool();
     if (rng_included) {
       rng->loadState(deser);
     }
-  } catch (const char* msg) {
-    // The emucore Serializer/Deserializer throw raw C strings; convert them
-    // to a translatable exception. This is typically hit when restoring a
-    // state that was serialized by a different ALE version (games that gained
-    // multiplayer support serialize additional fields).
-    throw std::runtime_error(
-        std::string("Failed to restore ALEState (") + msg +
-        "). The state is likely from an incompatible ALE version: games that "
-        "gained multiplayer support serialize additional fields, so their "
-        "states cannot be exchanged with older releases.");
+    // Multiplayer-only settings follow the historic format (see save()).
+    if (rhs.m_num_players > 1) {
+      settings->loadMultiplayerState(deser);
+    } else {
+      settings->resetMultiplayerState();
+    }
+  } catch (const char*) {
+    // The Deserializer reports truncated or corrupt data by throwing a C string.
+    throw std::runtime_error(incompatible);
   }
 
   // Copy over other member variables
@@ -129,6 +141,14 @@ void ALEState::load(OSystem* osystem, RomSettings* settings, Random* rng, std::s
   m_mode = rhs.m_mode;
   m_difficulty = rhs.m_difficulty;
   m_num_players = rhs.m_num_players;
+
+  // Paddles 2 and 3 are only driven by multiplayer actions, so restoring a
+  // single-player state must also undo any multiplayer play before it (the
+  // paddle events are not part of the state). In single-player use they are
+  // already in this state, so this changes nothing there.
+  if (m_num_players == 1) {
+    releaseMultiplayerPaddles(osystem->event());
+  }
 }
 
 ALEState ALEState::save(OSystem* osystem, RomSettings* settings, std::optional<Random*> rng,
@@ -141,6 +161,12 @@ ALEState ALEState::save(OSystem* osystem, RomSettings* settings, std::optional<R
   ser.putBool(rng.has_value());
   if (rng.has_value()) {
     rng.value()->saveState(ser);
+  }
+  // Multiplayer-only settings go last, and only in multiplayer states, so that
+  // single-player states are identical to those of releases without
+  // multiplayer support.
+  if (m_num_players > 1) {
+    settings->saveMultiplayerState(ser);
   }
 
   // Now make a copy of this state, also storing the emulator serialization
@@ -157,15 +183,27 @@ void ALEState::resetEpisodeFrameNumber() { m_episode_frame_number = 0; }
 std::string ALEState::serialize() {
   Serializer ser;
 
-  ser.putInt(kStateFormatV2);
-  for (int i = 0; i < 4; i++) {
-    ser.putInt(this->m_paddle[i]);
+  if (this->m_num_players == 1) {
+    // Single-player states keep the legacy format, so they are byte-identical
+    // to (and exchangeable with) those of releases without multiplayer support.
+    // Paddles 2 and 3 are only driven in multiplayer modes.
+    ser.putInt(this->m_paddle[0]);
+    ser.putInt(this->m_paddle[1]);
+    ser.putInt(this->m_frame_number);
+    ser.putInt(this->m_episode_frame_number);
+    ser.putInt(this->m_mode);
+    ser.putInt(this->m_difficulty);
+  } else {
+    ser.putInt(kStateFormatV2);
+    for (int i = 0; i < 4; i++) {
+      ser.putInt(this->m_paddle[i]);
+    }
+    ser.putInt(this->m_frame_number);
+    ser.putInt(this->m_episode_frame_number);
+    ser.putInt(this->m_mode);
+    ser.putInt(this->m_difficulty);
+    ser.putInt(this->m_num_players);
   }
-  ser.putInt(this->m_frame_number);
-  ser.putInt(this->m_episode_frame_number);
-  ser.putInt(this->m_mode);
-  ser.putInt(this->m_difficulty);
-  ser.putInt(this->m_num_players);
   ser.putString(this->m_serialized_state);
   ser.putInt(this->m_paddle_min);
   ser.putInt(this->m_paddle_max);
@@ -182,13 +220,28 @@ int ALEState::calcPaddleResistance(int x_val) {
 
 void ALEState::resetPaddles(Event* event) {
   int paddle_default = (m_paddle_min + m_paddle_max) / 2;
-  // Only initialize the paddles that are in use: setting the resistance of
-  // paddles 2/3 (the right controller port) changes what paddle games read
-  // from INPT2/INPT3, altering emulation for existing 1/2-player modes.
-  int num_paddles = m_num_players <= 2 ? 2 : 4;
-  for (int i = 0; i < num_paddles; i++) {
-    setPaddle(event, paddle_default, i);
+  if (m_num_players == 1) {
+    // Single-player modes only drive paddles 0 and 1. Paddles 2 and 3 are put
+    // back to their power-on state (resistance 0, as the Event constructor
+    // sets it) rather than centred: their resistance changes what paddle games
+    // read from INPT2/INPT3, so a multiplayer episode played earlier on this
+    // interface must not leak into single-player emulation.
+    setPaddle(event, paddle_default, 0);
+    setPaddle(event, paddle_default, 1);
+    releaseMultiplayerPaddles(event);
+  } else {
+    // Multiplayer modes centre all four paddles, matching Multi-Agent-ALE.
+    for (int i = 0; i < 4; i++) {
+      setPaddle(event, paddle_default, i);
+    }
   }
+}
+
+void ALEState::releaseMultiplayerPaddles(Event* event) {
+  m_paddle[2] = PADDLE_DEFAULT_VALUE;
+  m_paddle[3] = PADDLE_DEFAULT_VALUE;
+  event->set(Event::PaddleTwoResistance, 0);
+  event->set(Event::PaddleThreeResistance, 0);
 }
 
 void ALEState::setPaddle(Event* event, int paddle_val, int paddle_num) {
