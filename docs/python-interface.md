@@ -78,6 +78,22 @@ ale.restoreState(state)  # back to where we started
 
 `ALEState` objects can be pickled or converted to bytes with `serialize()`, and recreated with `ALEState(serialized)`. Serialized states are not guaranteed to be compatible across ALE versions.
 
+## Multiplayer Modes
+
+Some games have modes for two or four players. In these, `act` takes a list with one action per player and returns one reward per player, and `allLives` replaces `lives`:
+
+```python
+from ale_py import Action, ALEInterface, roms
+
+ale = ALEInterface()
+ale.loadROM(roms.get_rom_path("boxing"))
+ale.setMode(ale.getAvailableModes(num_players=2)[0])
+ale.reset_game()
+rewards = ale.act([Action.UP, Action.FIRE])  # [player 1 reward, player 2 reward]
+```
+
+See [multi-agent environments](multi-agent-environments.md#ale-multiplayer-interface) for the full multiplayer API.
+
 ## API Reference
 
 ```{eval-rst}

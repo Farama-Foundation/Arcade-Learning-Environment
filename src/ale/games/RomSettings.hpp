@@ -127,6 +127,38 @@ class RomSettings {
   // By default, there is only one available difficulty.
   virtual DifficultyVect getAvailableDifficulties();
 
+  //two player methods. all fail when on a single player game
+  virtual reward_t getRewardP2() const;
+  virtual int livesP2();
+  virtual ModeVect get2PlayerModes();
+
+  // methods for 4 player games. all raise an error when called by default
+  virtual reward_t getRewardP3() const;
+  virtual reward_t getRewardP4() const;
+  virtual int livesP3();
+  virtual int livesP4();
+  virtual ModeVect get3PlayerModes();
+  virtual ModeVect get4PlayerModes();
+
+  // Multiplayer-only settings state, such as the second player's score or a
+  // game's two-player flag. ALEState writes it after the rest of the state and
+  // only when the state is of a multiplayer mode, so single-player states keep
+  // the format of ALE releases without multiplayer support and can be
+  // exchanged with them. When a single-player state is restored,
+  // resetMultiplayerState() is called instead of loadMultiplayerState() and
+  // must put these fields back to their single-player values.
+  virtual void saveMultiplayerState(stella::Serializer&) {}
+  virtual void loadMultiplayerState(stella::Deserializer&) {}
+  virtual void resetMultiplayerState() {}
+
+  // Indexed per-player accessors (player is 0-based). These dispatch to the
+  // per-player methods above so game settings only need to override those.
+  // Player 0's lives are lives(), as in single-player modes; players 1-3
+  // report their own counter where the game has one, and player 0's otherwise.
+  reward_t getReward(int player) const;
+  int lives(int player);
+  ModeVect getModes(int num_players);
+
  protected:
   // Helper function that checks if our settings support this given mode.
   bool isModeSupported(game_mode_t m);
