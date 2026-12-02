@@ -49,10 +49,9 @@ class RomSettings2P : public RomSettings {
   // get the most recently observed reward for player 2
   virtual reward_t getRewardP2() const = 0;
 
-  // Remaining lives.
-  virtual int livesP2() {
-    return isTerminal() ? 0 : 1;
-  }
+  // Remaining lives of player 2. Games without a life counter per player
+  // report player 1's value, so all players agree.
+  virtual int livesP2() { return lives(); }
 
   // Returns a list of mode that the game can be played with two players.
   // note that this list should be disjoint from getAvailableModes

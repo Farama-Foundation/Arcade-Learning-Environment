@@ -98,7 +98,7 @@ def test_gym_mode_difficulty_kwarg(tetris_env):
 def test_gym_rejects_multiplayer_modes():
     """AtariEnv is single-agent, so multiplayer modes must error on construction."""
     with pytest.raises(RuntimeError, match="multiplayer mode"):
-        AtariEnv(game="pong", mode=2)
+        AtariEnv(game="pong", mode=3)
     with pytest.raises(RuntimeError, match="no single-player modes"):
         AtariEnv(game="combat")
     with pytest.raises(RuntimeError, match="Invalid game mode"):

@@ -124,6 +124,10 @@ class ALEState {
    *  the emulator. The RNG can optionally be included in the state. */
   ALEState save(stella::OSystem* osystem, RomSettings* settings, std::optional<stella::Random*> rng, std::string md5);
 
+  /** Puts paddles 2 and 3, which only multiplayer modes drive, back to their
+   *  power-on state (resistance 0, as the Event constructor sets it). */
+  void releaseMultiplayerPaddles(stella::Event* event);
+
   /** Sets a single paddle to a given position (for multiplayer support) */
   void setPaddle(stella::Event* event, int paddle_val, int paddle_num);
 

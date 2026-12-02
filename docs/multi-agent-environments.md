@@ -184,7 +184,7 @@ Things to be aware of:
 
 * **Actions** use the player A action range (`0`–`17`, as returned by `getMinimalActionSet()` / `getLegalActionSet()`) for every player; a player is identified by its position in the list. Passing a `PLAYER_B_*` action raises an error.
 * **Single-player methods**: `act(action)` and `lives()` raise a `RuntimeError` in multiplayer modes. In single-player modes `act([action], [strength])` returns `[act(action, strength)]` and is identical to it, including the sticky-action random stream, so a library can use the list form for every mode.
-* **Termination** is game-wide: `game_over()` and `game_truncated()` apply to all players. A player whose `allLives()` entry is negative has been eliminated while the game continues (e.g. Warlords). Otherwise, player 1 reports the game's lives counter and players 2–4 report `1` while the game is running and `0` after it ends.
+* **Termination** is game-wide: `game_over()` and `game_truncated()` apply to all players. A player whose `allLives()` entry is negative has been eliminated while the game continues (e.g. Warlords, Joust, or a Mario Bros or Wizard of Wor player out of lives while the other plays on). Otherwise, each player reports its own lives counter where the game keeps one per player (e.g. Mario Bros, Wizard of Wor), and player 1's counter (the same as `lives()` in single-player modes) where it doesn't.
 * **Observations** (`getScreenRGB()`, `getScreenGrayscale()`, `getRAM()`, `getAudio()`) are shared by all players.
 * **Sticky actions**: `repeat_action_probability` is applied to each player independently.
 * **Controllers**: joystick games support at most 2 players; paddle games (Pong, Warlords) support up to 4.
@@ -209,9 +209,9 @@ No game has three-player modes.
 | joust | 0, 2 | 1, 3 | — |
 | mario_bros | 0, 2, 4, 6 | 1, 3, 5, 7 | — |
 | maze_craze | — | 0–63 | — |
-| othello | 0–2 | 3 | — |
-| pong | 0–1 | 2–3, 8–9, 12–13, 18–19, 22–27, 34–35, 38–39, 42–45 | 4–7, 10–11, 14–17, 20–21, 28–33, 36–37, 40–41, 46–49 |
-| space_invaders | 0–15 | 32–63 | — |
+| othello | 0–2 | 4 | — |
+| pong | 0–1 | 3–4, 9–10, 13–14, 19–20, 23–28, 35–36, 39–40, 43–46 | 5–8, 11–12, 15–18, 21–22, 29–34, 37–38, 41–42, 47–50 |
+| space_invaders | 0–15 | 33–64 | — |
 | space_war | 6–17 | 1–5 | — |
 | surround | 0, 2 | 1, 5–12 | — |
 | tennis | 0, 2 | 1, 3 | — |
@@ -219,10 +219,49 @@ No game has three-player modes.
 | warlords | 4, 9, 14, 19 | 3, 5, 8, 10, 13, 15, 18, 20, 23 | 1, 6, 11, 16, 21 |
 | wizard_of_wor | 0 | 1 | — |
 
-```{note}
-Pong's mode numbers are one lower than in Multi-Agent-ALE, so that its single-player modes keep their existing ALE numbers (`0` and `1`). Code that hard-codes Multi-Agent-ALE Pong modes needs to subtract one.
-```
+The modes for 2 or more players are numbered as in Multi-Agent-ALE, so PettingZoo's mode choices select the same game variants, with two exceptions where Multi-Agent-ALE's numbers are already ALE single-player modes: the two-player modes of **Mario Bros** (`1, 3, 5, 7`, Multi-Agent-ALE `2, 4, 6, 8`) and **Tennis** (`1, 3`, Multi-Agent-ALE `2, 4`). The single-player modes keep their ALE numbers, which for several games differ from Multi-Agent-ALE's.
 
+### Porting from `multi_agent_ale_py`
+
+Code written for Multi-Agent-ALE's `multi_agent_ale_py`, such as PettingZoo's Atari environments, needs a few small changes:
+
+| `multi_agent_ale_py` | `ale_py` |
+|----------------------|----------|
+| `import multi_agent_ale_py` | `import ale_py` (the class is still `ALEInterface`) |
+| `ale.setInt(b"random_seed", seed)` | Setting keys are `str`: `ale.setInt("random_seed", seed)` |
+| `ALEInterface.setLoggerMode("error")` | `ALEInterface.setLoggerMode(ale_py.LoggerMode.Error)` |
+| ROMs installed with AutoROM | ROMs are bundled: `ale_py.roms.get_rom_path("pong")` |
+| `getMinimalActionSet()` returns an array | Returns a list of `Action`; use `np.asarray(...)` to index it with an array |
+| `cloneState()` / `cloneSystemState()` return a reference to encode with `encodeState` and free with `deleteState` | They return an `ALEState`, which can be pickled or turned into bytes with `serialize()`; there is no `encodeState`, `decodeState` or `deleteState` |
+| Mario Bros 2P modes `2, 4, 6, 8`, Tennis 2P modes `2, 4` | `1, 3, 5, 7` and `1, 3` (see above) |
+| Minimal action sets of Flag Capture (10 actions) and Wizard of Wor (9 actions, without `NOOP`) | The ALE's sets: Flag Capture has all 18 actions and Wizard of Wor 10, including `NOOP`, so the action indices differ unless `full_action_space=True` |
+
+Multiplayer modes otherwise follow Multi-Agent-ALE's rules (rewards, termination, the time limits on stalling, and one sticky-action random number per player each frame), and single-player modes behave as in the rest of the ALE. Trajectories are not identical to Multi-Agent-ALE's: it forked from an older ALE, whose emulator starts from a different power-on state, so even single-player games such as Breakout diverge from the first frame. Agents trained with Multi-Agent-ALE may need fine-tuning.
+
+### Differences from Multi-Agent-ALE
+
+Multi-Agent-ALE was not taken as ground truth. Each multiplayer mode was run side by side with `multi_agent_ale_py` 0.1.12, and where they disagree the behaviour was checked against the game itself. The tests in `tests/python/test_multiplayer.py` pin the result.
+
+Bugs in Multi-Agent-ALE that are fixed here:
+
+| Multi-Agent-ALE | `ale_py` |
+|-----------------|----------|
+| Warlords modes other than mode 1 never start. The game ignores the reset switch for a while after select is pressed, so it stays on the selection screen with no reward and no game over. | Every Warlords mode starts. |
+| A `PLAYER_B_*` action prints an error and ends the Python process (`exit(255)`). | It raises a `RuntimeError`. |
+| `reward_min` / `reward_max` don't exist: setting them aborts the process. | They clip each player's reward, as in single-player modes. |
+
+Conventions that differ:
+
+| Multi-Agent-ALE | `ale_py` |
+|-----------------|----------|
+| In Mario Bros, Space Invaders and Wizard of Wor, lives count the lives in reserve, so a player on their last life has `0` and one who has run out has `-1`. | Player 1's lives keep the ALE's single-player meaning (lives including the current one), so they match `lives()` in single-player modes. In Mario Bros and Wizard of Wor, a player who has run out while the other plays on still reports `-1`, so PettingZoo retires them at the same moment. |
+| In games without a per-player counter, player 2–4 lives are `0`. | They are player 1's value. |
+| At reset, the starting actions are played once more for player 2. | They are played once. |
+| Sticky actions draw a random number per player in single-player modes too. | Single-player modes draw one, as in the rest of the ALE, so they stay identical to earlier ALE releases. |
+
+The emulator's power-on state, the mode numbers and the minimal action sets also differ (see above).
+
+Two-player Backgammon is unreliable for learning in both implementations: random play rarely completes player 1's move, so player 2 hardly ever gets a turn.
 
 ## Citation
 

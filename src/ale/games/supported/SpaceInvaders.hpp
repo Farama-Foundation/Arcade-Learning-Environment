@@ -71,6 +71,11 @@ class SpaceInvadersSettings : public RomSettings2P {
   // loads the state of the rom settings
   void loadState(stella::Deserializer& ser) override;
 
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+  void saveMultiplayerState(stella::Serializer& ser) override;
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+  void resetMultiplayerState() override;
+
   int lives() override { return isTerminal() ? 0 : m_lives; }
   // both players share the same number of lives even though their
   // rewards are separate

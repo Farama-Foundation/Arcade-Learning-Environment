@@ -68,8 +68,16 @@ class WizardOfWorSettings : public RomSettings2P {
   // loads the state of the rom settings
   void loadState(stella::Deserializer& ser) override;
 
-  int lives() override { return isTerminal() ? 0 : m_lives; }
-  int livesP2() override { return isTerminal() ? 0 : m_lives_p2; }
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+  void saveMultiplayerState(stella::Serializer& ser) override;
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+  void resetMultiplayerState() override;
+
+  // In two-player modes the game continues until both players are out of
+  // lives, so a player who is out while the other plays on reports -1
+  // (eliminated), as Warlords and Joust do.
+  int lives() override { return livesOf(m_lives); }
+  int livesP2() override { return livesOf(m_lives_p2); }
 
   // returns a list of mode that the game can be played in
   ModeVect getAvailableModes() override;
@@ -84,6 +92,11 @@ class WizardOfWorSettings : public RomSettings2P {
   DifficultyVect getAvailableDifficulties() override;
 
  private:
+  int livesOf(int lives) const {
+    if (isTerminal()) return 0;
+    return (is_two_player && lives == 0) ? -1 : lives;
+  }
+
   bool m_terminal;
   reward_t m_reward;
   reward_t m_score;

@@ -161,10 +161,10 @@ class ALEInterface {
   // The remaining number of lives for player 1.
   int lives();
 
-  // The remaining lives for each active player. Note the conventions differ
-  // (matching MA-ALE): player 1 reports the game's real life counter (0 for
-  // games without lives), while players 2-4 default to 1 while the game is
-  // running and 0 once it has terminated, unless the game overrides them.
+  // The remaining lives for each active player. Player 1's entry is lives();
+  // other players report their own counter where the game keeps one per
+  // player, and player 1's value otherwise. A negative entry means the player
+  // has been eliminated while the game continues (e.g. Warlords).
   std::vector<int> allLives();
 
   // Returns the frame number since the start of the current episode

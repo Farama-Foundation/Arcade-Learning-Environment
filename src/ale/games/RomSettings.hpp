@@ -140,12 +140,21 @@ class RomSettings {
   virtual ModeVect get3PlayerModes();
   virtual ModeVect get4PlayerModes();
 
+  // Multiplayer-only settings state, such as the second player's score or a
+  // game's two-player flag. ALEState writes it after the rest of the state and
+  // only when the state is of a multiplayer mode, so single-player states keep
+  // the format of ALE releases without multiplayer support and can be
+  // exchanged with them. When a single-player state is restored,
+  // resetMultiplayerState() is called instead of loadMultiplayerState() and
+  // must put these fields back to their single-player values.
+  virtual void saveMultiplayerState(stella::Serializer&) {}
+  virtual void loadMultiplayerState(stella::Deserializer&) {}
+  virtual void resetMultiplayerState() {}
+
   // Indexed per-player accessors (player is 0-based). These dispatch to the
   // per-player methods above so game settings only need to override those.
-  // Note the per-player lives conventions differ: player 0 reports the game's
-  // real life counter (0 for games without lives, matching single-player ALE)
-  // while players 1-3 default to 1 while the game is running and 0 on
-  // termination (matching MA-ALE).
+  // Player 0's lives are lives(), as in single-player modes; players 1-3
+  // report their own counter where the game has one, and player 0's otherwise.
   reward_t getReward(int player) const;
   int lives(int player);
   ModeVect getModes(int num_players);

@@ -110,9 +110,6 @@ void SpaceInvadersSettings::saveState(Serializer& ser) {
   ser.putInt(m_score);
   ser.putBool(m_terminal);
   ser.putInt(m_lives);
-
-  ser.putInt(m_reward_p2);
-  ser.putInt(m_score_p2);
 }
 
 // loads the state of the rom settings
@@ -121,9 +118,23 @@ void SpaceInvadersSettings::loadState(Deserializer& ser) {
   m_score = ser.getInt();
   m_terminal = ser.getBool();
   m_lives = ser.getInt();
+}
 
+// Multiplayer-only state, serialized only in multiplayer states so that
+// single-player states keep the historic format (see RomSettings).
+void SpaceInvadersSettings::saveMultiplayerState(Serializer& ser) {
+  ser.putInt(m_reward_p2);
+  ser.putInt(m_score_p2);
+}
+
+void SpaceInvadersSettings::loadMultiplayerState(Deserializer& ser) {
   m_reward_p2 = ser.getInt();
   m_score_p2 = ser.getInt();
+}
+
+void SpaceInvadersSettings::resetMultiplayerState() {
+  m_reward_p2 = 0;
+  m_score_p2 = 0;
 }
 
 // returns a list of mode that the game can be played in
@@ -136,11 +147,13 @@ ModeVect SpaceInvadersSettings::getAvailableModes() {
 }
 
 // Game variants 33-64 in the manual are the two-player versions of the
-// 32 base variants; ALE numbers all variants 0-indexed (RAM 0xDC).
+// 32 base variants. They keep Multi-Agent-ALE's numbering (the 1-indexed
+// manual variant, so RAM 0xDC holds mode - 1), whereas the single-player
+// modes 0-15 are ALE's historic 0-indexed numbering (RAM 0xDC holds mode).
 ModeVect SpaceInvadersSettings::get2PlayerModes() {
   ModeVect modes(32);
   for (unsigned int i = 0; i < 32; i++) {
-    modes[i] = 32 + i;
+    modes[i] = 33 + i;
   }
   return modes;
 }
@@ -150,11 +163,13 @@ ModeVect SpaceInvadersSettings::get2PlayerModes() {
 void SpaceInvadersSettings::setMode(
     game_mode_t m, System& system,
     std::unique_ptr<StellaEnvironmentWrapper> environment) {
-  if (m < getNumModes() || (m >= 32 && m < 64)) {
+  if (m < getNumModes() || (m >= 33 && m <= 64)) {
+    // two-player modes are numbered from 1 (see get2PlayerModes)
+    unsigned int target = m < getNumModes() ? m : m - 1;
     // read the mode we are currently in
     unsigned char mode = readRam(&system, 0xDC);
     // press select until the correct mode is reached
-    while (mode != m) {
+    while (mode != target) {
       environment->pressSelect(2);
       mode = readRam(&system, 0xDC);
     }

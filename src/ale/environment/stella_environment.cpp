@@ -143,21 +143,32 @@ void StellaEnvironment::restoreState(const ALEState& target_state) {
   processScreen();
 }
 
+void StellaEnvironment::noopIllegalActions(Action& player_a_action,
+                                           Action& player_b_action) {
+  if (player_a_action < (Action)PLAYER_B_NOOP &&
+      !m_settings->isLegal(player_a_action)) {
+    player_a_action = (Action)PLAYER_A_NOOP;
+  }
+  // Also drop RESET, which doesn't play nice with our clean notions of RL environments
+  else if (player_a_action == RESET)
+    player_a_action = (Action)PLAYER_A_NOOP;
+
+  if (player_b_action < (Action)RESET &&
+      !m_settings->isLegal((Action)((int)player_b_action - PLAYER_B_NOOP))) {
+    player_b_action = (Action)PLAYER_B_NOOP;
+  } else if (player_b_action == RESET)
+    player_b_action = (Action)PLAYER_B_NOOP;
+}
+
 void StellaEnvironment::noopIllegalAction(Action& action) {
-  if (action < (Action)PLAYER_B_NOOP) {
-    // Player A range action; also drop RESET, which doesn't play nice with our
-    // clean notions of RL environments
-    if (!m_settings->isLegal(action)) {
-      action = (Action)PLAYER_A_NOOP;
-    }
-  } else if (action < (Action)RESET) {
-    // Player B range action: legality is defined on the equivalent player A action
-    if (!m_settings->isLegal((Action)((int)action - PLAYER_B_NOOP))) {
-      action = (Action)PLAYER_B_NOOP;
-    }
-  } else if (action == RESET) {
+  // Multiplayer actions are all in the player A range (the player B range is
+  // rejected before emulation), so legality is checked as for player A.
+  if (action < (Action)PLAYER_B_NOOP && !m_settings->isLegal(action)) {
     action = (Action)PLAYER_A_NOOP;
   }
+  // Also drop RESET, which doesn't play nice with our clean notions of RL environments
+  else if (action == RESET)
+    action = (Action)PLAYER_A_NOOP;
 }
 
 // Single/two-player act with paddle strength support
@@ -244,9 +255,18 @@ std::vector<reward_t> StellaEnvironment::act(std::vector<Action> actions,
         m_paddle_strength[i] = 1.0f;
       }
     }
+    // If so desired, request one frame's worth of sound (this does nothing if recording
+    // is not enabled)
+    m_osystem->sound().recordNextFrame();
+
     // Render screen if we're displaying it
     m_osystem->screen().render();
 
+    // Similarly record screen as needed
+    if (m_screen_exporter.get() != NULL)
+      m_screen_exporter->saveNext(m_screen);
+
+    // Use the stored actions, which may or may not have changed this frame
     oneStepAct(m_actions, sum_rewards);
 
     // Process audio for user queries (accounts for frame_skip)
@@ -281,8 +301,7 @@ reward_t StellaEnvironment::oneStepAct(Action player_a_action, Action player_b_a
     return 0;
 
   // Convert illegal actions into NOOPs; actions such as reset are always legal
-  noopIllegalAction(player_a_action);
-  noopIllegalAction(player_b_action);
+  noopIllegalActions(player_a_action, player_b_action);
 
   // Emulate in the emulator
   emulate(player_a_action, player_b_action,
@@ -302,14 +321,6 @@ void StellaEnvironment::oneStepAct(std::vector<Action> actions, std::vector<rewa
   //  RESET or SYSTEM_RESET.
   if (isTerminal())
     return;
-
-  // If so desired, request one frame's worth of sound (this does nothing if recording
-  // is not enabled)
-  m_osystem->sound().recordNextFrame();
-
-  // Similarly record screen as needed
-  if (m_screen_exporter.get() != NULL)
-    m_screen_exporter->saveNext(m_screen);
 
   // Convert illegal actions into NOOPs; actions such as reset are always legal
   for (Action& a : actions) {

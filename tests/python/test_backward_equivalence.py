@@ -312,46 +312,36 @@ def test_mode_equivalence(reference, game, mode):
     assert_trajectory_equal(traj, reference, prefix, actions)
 
 
-# Games whose RomSettings serialize additional fields since gaining
-# multiplayer support. ALEState pickles for these games cannot be exchanged
-# with older ALE releases; restoring one must raise a clear error instead of
-# silently corrupting the state.
-SERIALIZATION_CHANGED_GAMES = [
-    "double_dunk",
-    "entombed",
-    "flag_capture",
-    "mario_bros",
-    "othello",
-    "space_invaders",
-    "space_war",
-    "tennis",
-    "video_checkers",
-    "wizard_of_wor",
-]
-
-
 @pytest.mark.parametrize("game", STATE_GAMES)
 def test_state_pickle_compatibility(reference, game):
     """ALEState pickles from the reference build must restore correctly.
 
     This is what pickled envs / saved replay states rely on (uses
     ALEState.__getstate__/__setstate__, i.e. ALEState::serialize()).
-
-    Games whose RomSettings gained serialized fields are a documented
-    exception: their cross-version pickles are rejected with a RuntimeError.
+    Multiplayer-only settings are serialized only in multiplayer states, so
+    this holds for every game, including those that gained multiplayer modes.
     """
     prefix = f"{game}/state"
     serialized = reference[f"{prefix}/serialized"].tobytes()
     actions = reference[f"{prefix}/actions"]
     ale = make_interface(game, sticky=0.0)
     state = pickle.loads(serialized)
-    if game in SERIALIZATION_CHANGED_GAMES:
-        with pytest.raises(RuntimeError, match="incompatible ALE version"):
-            ale.restoreState(state)
-        return
     ale.restoreState(state)
     traj = run_trajectory(ale, actions)
     assert_trajectory_equal(traj, reference, prefix, actions)
+
+
+@pytest.mark.parametrize("game", STATE_GAMES)
+def test_state_serialization_identical(reference, game):
+    """Single-player ALEState pickles must be byte-identical to the reference.
+
+    So states saved by this build can also be restored by older releases.
+    """
+    ref = reference["meta"][game]
+    ale = make_interface(game, sticky=0.0)
+    run_trajectory(ale, random_actions(ref["minimal_actions"], STATE_STEPS, seed=SEED))
+    serialized = pickle.dumps(ale.cloneState(include_rng=True))
+    assert serialized == reference[f"{game}/state/serialized"].tobytes()
 
 
 @pytest.mark.parametrize("game", STATE_GAMES)

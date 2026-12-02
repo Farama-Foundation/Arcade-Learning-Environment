@@ -129,11 +129,6 @@ void TennisSettings::saveState(Serializer& ser) {
 
   ser.putInt(m_prev_delta_points);
   ser.putInt(m_prev_delta_score);
-
-  ser.putInt(m_reward_p2);
-  ser.putInt(turn_counter);
-  ser.putInt(no_serve_counter);
-  ser.putBool(two_player_mode);
 }
 
 // loads the state of the rom settings
@@ -143,11 +138,29 @@ void TennisSettings::loadState(Deserializer& ser) {
 
   m_prev_delta_points = ser.getInt();
   m_prev_delta_score = ser.getInt();
+}
 
+// Multiplayer-only state, serialized only in multiplayer states so that
+// single-player states keep the historic format (see RomSettings).
+void TennisSettings::saveMultiplayerState(Serializer& ser) {
+  ser.putInt(m_reward_p2);
+  ser.putInt(turn_counter);
+  ser.putInt(no_serve_counter);
+  ser.putBool(two_player_mode);
+}
+
+void TennisSettings::loadMultiplayerState(Deserializer& ser) {
   m_reward_p2 = ser.getInt();
   turn_counter = ser.getInt();
   no_serve_counter = ser.getInt();
   two_player_mode = ser.getBool();
+}
+
+void TennisSettings::resetMultiplayerState() {
+  m_reward_p2 = 0;
+  turn_counter = 0;
+  no_serve_counter = 0;
+  two_player_mode = false;
 }
 
 // returns a list of mode that the game can be played in

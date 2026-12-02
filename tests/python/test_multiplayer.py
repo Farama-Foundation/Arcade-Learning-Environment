@@ -249,10 +249,18 @@ def test_multiplayer_state_roundtrip(game, mode, num_players):
     """clone/restoreState must preserve the player count and MP determinism."""
     ale = make_ale(game, mode, repeat_action_probability=0.25)
     rng = np.random.default_rng(0)
+    # Sticky actions repeat the last action applied, which is not part of the
+    # state (a documented limitation of restoreState). Ending both the steps
+    # before the clone and the replayed steps with the same action makes the
+    # restored episode independent of it (several, as a sticky action can
+    # delay the switch).
+    noops = [[ale_py.Action.NOOP] * num_players] * 10
     for _ in range(50):
         ale.act(random_actions(ale, rng, num_players))
+    for noop in noops:
+        ale.act(noop)
     state = ale.cloneState(include_rng=True)
-    actions = [random_actions(ale, rng, num_players) for _ in range(20)]
+    actions = [random_actions(ale, rng, num_players) for _ in range(20)] + noops
     first = [list(ale.act(a)) for a in actions]
     ram_first = ale.getRAM().copy()
     ale.restoreState(state)
@@ -323,3 +331,244 @@ def test_multiplayer_sound_obs(game, mode, num_players):
             heard = True
             break
     assert heard, "audio buffer never updated in a multiplayer mode"
+
+
+# Every configuration PettingZoo's Atari environments create, as
+# (environment, game, num_players, mode); mode None selects the first mode for
+# num_players. PettingZoo hard-codes Multi-Agent-ALE mode numbers, so these
+# must remain valid and select the same game variants.
+PETTINGZOO_PONG_MODES = {
+    2: {"classic": 4, "two_paddles": 10, "soccer": 14, "foozpong": 19,
+        "hockey": 27, "handball": 35, "volleyball": 39, "basketball": 45},
+    4: {"classic": 6, "two_paddles": 11, "soccer": 16, "foozpong": 21,
+        "hockey": 29, "quadrapong": 33, "handball": 37, "volleyball": 41,
+        "basketball": 49},
+}  # fmt: skip
+PETTINGZOO_CONFIGS = (
+    [
+        (f"pong-{version}", "pong", n, mode)
+        for n, versions in PETTINGZOO_PONG_MODES.items()
+        for version, mode in versions.items()
+    ]
+    + [(name, name, 2, None) for name in (
+        "boxing", "double_dunk", "flag_capture", "ice_hockey", "joust",
+        "mario_bros", "othello", "space_war", "surround", "tennis",
+        "video_checkers", "wizard_of_wor",
+    )]  # fmt: skip
+    + [("warlords", "warlords", 4, None)]
+    + [("combat_plane", "combat", 2, m) for m in (15, 16, 21, 22)]
+    + [("combat_tank", "combat", 2, m) for m in (1, 2, 8, 9, 10, 11, 13, 14)]
+    + [("entombed_competitive", "entombed", 2, 2)]
+    + [("entombed_cooperative", "entombed", 2, 3)]
+    + [("maze_craze", "maze_craze", 2, m) for m in (*range(0, 8), *range(44, 48))]
+    + [("space_invaders", "space_invaders", 2, m) for m in range(33, 65)]
+)
+# (RAM address, expected value for a mode) for games whose mode numbers differ
+# from the variant in RAM, checked against Multi-Agent-ALE's setMode. (Othello's
+# variant byte is overwritten once the game starts, so it can't be checked here.)
+MA_ALE_VARIANT_RAM = {
+    "pong": (0x96, lambda m: m - 1),
+    "space_invaders": (0xDC, lambda m: m - 1),
+}
+
+
+@pytest.mark.parametrize(
+    "game, num_players, mode",
+    [
+        pytest.param(g, n, m, id=f"{env}-{n}p-mode{m}")
+        for env, g, n, m in PETTINGZOO_CONFIGS
+    ],
+)
+def test_pettingzoo_configurations(game, num_players, mode):
+    """Replays what PettingZoo's ParallelAtariEnv does with each configuration."""
+    ale = ALEInterface()
+    ale.setFloat("repeat_action_probability", 0.0)
+    ale.setInt("random_seed", 0)
+    ale.loadROM(roms.get_rom_path(game))
+    all_modes = ale.getAvailableModes(num_players)
+    if mode is None:
+        mode = all_modes[0]
+    assert mode in all_modes
+    ale.setMode(mode)
+    assert ale.numPlayersActive() == num_players
+    ale.reset_game()
+    if game in MA_ALE_VARIANT_RAM:
+        address, variant = MA_ALE_VARIANT_RAM[game]
+        assert ale.getRAM()[address - 0x80] == variant(mode)
+
+    action_mapping = np.asarray(ale.getMinimalActionSet())
+    rng = np.random.default_rng(0)
+    for _ in range(100):
+        actions = rng.integers(0, len(action_mapping), num_players, dtype=np.int32)
+        rewards = ale.act(action_mapping[actions])
+        assert len(rewards) == num_players
+        if ale.game_over():
+            break
+        assert len(ale.allLives()) == num_players
+
+
+@pytest.mark.parametrize("game", PADDLE_ROMS)
+def test_multiplayer_does_not_leak_into_single_player(game):
+    """A multiplayer episode must not change later single-player emulation.
+
+    Multiplayer modes drive paddles 2 and 3, which single-player modes never
+    touch, so resetting into a single-player mode must restore them.
+    """
+
+    def single_player_run(ale):
+        ale.setMode(MODES[game][1][0])
+        ale.reset_game()
+        action_set = ale.getMinimalActionSet()
+        rng = np.random.default_rng(1)
+        rewards = [
+            ale.act(action_set[rng.integers(len(action_set))]) for _ in range(300)
+        ]
+        return rewards, ale.getRAM().copy(), ale.getScreen().copy()
+
+    fresh = single_player_run(make_ale(game))
+
+    ale = make_ale(game, MODES[game][4][0])
+    rng = np.random.default_rng(0)
+    for _ in range(300):
+        ale.act(random_actions(ale, rng, 4))
+    after_multiplayer = single_player_run(ale)
+
+    assert fresh[0] == after_multiplayer[0]
+    assert np.array_equal(fresh[1], after_multiplayer[1])
+    assert np.array_equal(fresh[2], after_multiplayer[2])
+
+
+@pytest.mark.parametrize("game", SINGLE_PLAYER_CAPABLE_ROMS)
+def test_single_player_state_restores_into_multiplayer_mode(game):
+    """A single-player state restored into a multiplayer-mode interface plays as single-player.
+
+    Single-player states carry no multiplayer settings, so restoring one must
+    reset them (e.g. a game's two-player flag) rather than keep the current ones.
+    """
+    ale = make_ale(game)
+    action_set = ale.getMinimalActionSet()
+    rng = np.random.default_rng(0)
+    for _ in range(50):
+        ale.act(action_set[rng.integers(len(action_set))])
+    state = ale.cloneState()
+    actions = [action_set[i] for i in rng.integers(len(action_set), size=100)]
+    expected = [ale.act(a) for a in actions], ale.getRAM().copy()
+
+    multi = make_ale(game, (MODES[game][2] or MODES[game][4])[0])
+    multi.act([0] * multi.numPlayersActive())
+    multi.restoreState(state)
+    assert multi.numPlayersActive() == 1
+    actual = [multi.act(a) for a in actions], multi.getRAM().copy()
+    assert expected[0] == actual[0]
+    assert np.array_equal(expected[1], actual[1])
+
+
+# Behaviour that deliberately differs from Multi-Agent-ALE because MA-ALE has a
+# bug there. See "Differences from Multi-Agent-ALE" in
+# docs/multi-agent-environments.md.
+
+
+@pytest.mark.parametrize(
+    "mode, num_players",
+    [
+        pytest.param(mode, n, id=f"mode{mode}-{n}p")
+        for n in (1, 2, 4)
+        for mode in MODES["warlords"][n]
+    ],
+)
+def test_warlords_every_mode_starts(mode, num_players):
+    """Warlords ignores the reset switch for a while after select is pressed.
+
+    Multi-Agent-ALE resets straight after selecting the mode, so every mode
+    but mode 1 (the boot mode) stays on the selection screen forever: no
+    reward, no elimination, no game over. A started game eliminates a
+    player within a few thousand frames of random play.
+    """
+    ale = make_ale("warlords", mode, frame_skip=4)
+    rng = np.random.default_rng(0)
+    for _ in range(3000):
+        if num_players == 1:
+            ale.act(random_actions(ale, rng, 1)[0])
+        else:
+            ale.act(random_actions(ale, rng, num_players))
+        # RAM 0xEE holds a bit per eliminated player
+        if ale.game_over() or ale.getRAM()[0xEE - 0x80]:
+            return
+    pytest.fail(f"warlords mode {mode} never started")
+
+
+@pytest.mark.parametrize("game", ["mario_bros", "wizard_of_wor"])
+def test_eliminated_player_reports_negative_lives(game):
+    """A player out of lives while the other plays on reports -1 lives.
+
+    Like Multi-Agent-ALE (and Warlords/Joust here), so PettingZoo, which
+    retires an agent once its lives are negative, retires them.
+    """
+    ale = make_ale(game, MODES[game][2][0], seed=0, frame_skip=4)
+    rng = np.random.default_rng(0)
+    eliminated_while_playing = False
+    history = []
+    while not ale.game_over():
+        ale.act(random_actions(ale, rng, 2))
+        lives = list(ale.allLives())
+        history.append(lives)
+        assert len(history) < 20000, "episode did not end"
+        if not ale.game_over() and min(lives) < 0 and max(lives) > 0:
+            eliminated_while_playing = True
+        # once eliminated, a player stays eliminated until the game ends
+        if not ale.game_over() and len(history) > 1:
+            for before, after in zip(history[-2], lives):
+                assert not (before < 0 and after >= 0)
+    assert eliminated_while_playing
+    assert history[0] == [history[0][0]] * 2 and history[0][0] > 0
+
+
+@pytest.mark.parametrize("game, mode, num_players", FIRST_MULTIPLAYER_MODES)
+def test_every_player_controls_the_game(game, mode, num_players):
+    """Each player's actions change the emulated game."""
+    if game == "backgammon":
+        pytest.skip("player 2 only acts once player 1 completes a move")
+
+    def ram_trajectory(idle_player):
+        ale = make_ale(game, mode, frame_skip=4)
+        rng = np.random.default_rng(1)
+        rams = []
+        # turn-based games: player 2 only acts once player 1 has moved
+        steps = 2000 if game in ("othello", "video_checkers") else 500
+        for _ in range(steps):
+            actions = random_actions(ale, rng, num_players)
+            if idle_player is not None:
+                actions[idle_player] = ale_py.Action.NOOP
+            ale.act(actions)
+            rams.append(ale.getRAM().copy())
+            if ale.game_over():
+                break
+        return np.array(rams)
+
+    everyone = ram_trajectory(None)
+    for player in range(num_players):
+        idle = ram_trajectory(player)
+        assert idle.shape != everyone.shape or not np.array_equal(
+            idle, everyone
+        ), f"player {player + 1} has no effect"
+
+
+def test_multiplayer_reward_clipping():
+    """reward_min and reward_max clip each player's reward.
+
+    Multi-Agent-ALE has no such settings: setting them aborts the process.
+    """
+    mode = MODES["space_invaders"][2][0]
+    ale = make_ale("space_invaders", mode, frame_skip=4, reward_min=-10, reward_max=10)
+    unclipped = make_ale("space_invaders", mode, frame_skip=4)
+    rng = np.random.default_rng(0)
+    clipped_rewards, raw_rewards = [], []
+    for _ in range(2000):
+        actions = random_actions(ale, rng, 2)
+        clipped_rewards.append(ale.act(actions))
+        raw_rewards.append(unclipped.act(actions))
+        if ale.game_over():
+            break
+    raw, clipped = np.array(raw_rewards), np.array(clipped_rewards)
+    assert raw[:, 0].max() > 10 and raw[:, 1].max() > 10
+    np.testing.assert_array_equal(clipped, np.clip(raw, -10, 10))

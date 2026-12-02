@@ -72,6 +72,15 @@ class EntombedSettings : public RomSettings2P {
 
   void loadState(stella::Deserializer& ser) override;
 
+
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+
+  void saveMultiplayerState(stella::Serializer& ser) override;
+
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+
+  void resetMultiplayerState() override;
+
   DifficultyVect getAvailableDifficulties() override;
 
   ActionVect getStartingActions() override;

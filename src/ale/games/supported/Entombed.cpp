@@ -118,7 +118,17 @@ void EntombedSettings::saveState(Serializer& ser) {
   ser.putInt(m_reward);
   ser.putInt(m_score);
   ser.putBool(m_terminal);
+}
 
+void EntombedSettings::loadState(Deserializer& ser) {
+  m_reward = ser.getInt();
+  m_score = ser.getInt();
+  m_terminal = ser.getBool();
+}
+
+// Multiplayer-only state, serialized only in multiplayer states so that
+// single-player states keep the historic format (see RomSettings).
+void EntombedSettings::saveMultiplayerState(Serializer& ser) {
   ser.putInt(lives_p1);
   ser.putInt(lives_p2);
   ser.putInt(cur_depth);
@@ -126,16 +136,20 @@ void EntombedSettings::saveState(Serializer& ser) {
   ser.putBool(is_cooperative);
 }
 
-void EntombedSettings::loadState(Deserializer& ser) {
-  m_reward = ser.getInt();
-  m_score = ser.getInt();
-  m_terminal = ser.getBool();
-
+void EntombedSettings::loadMultiplayerState(Deserializer& ser) {
   lives_p1 = ser.getInt();
   lives_p2 = ser.getInt();
   cur_depth = ser.getInt();
   is_two_player = ser.getBool();
   is_cooperative = ser.getBool();
+}
+
+void EntombedSettings::resetMultiplayerState() {
+  lives_p1 = 0;
+  lives_p2 = 0;
+  cur_depth = 0;
+  is_two_player = false;
+  is_cooperative = false;
 }
 
 // According to https://atariage.com/manual_html_page.php?SoftwareLabelID=165

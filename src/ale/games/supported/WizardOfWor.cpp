@@ -119,11 +119,6 @@ void WizardOfWorSettings::saveState(Serializer& ser) {
   ser.putInt(m_score);
   ser.putBool(m_terminal);
   ser.putInt(m_lives);
-
-  ser.putInt(m_reward_p2);
-  ser.putInt(m_score_p2);
-  ser.putInt(m_lives_p2);
-  ser.putBool(is_two_player);
 }
 
 // loads the state of the rom settings
@@ -132,11 +127,29 @@ void WizardOfWorSettings::loadState(Deserializer& ser) {
   m_score = ser.getInt();
   m_terminal = ser.getBool();
   m_lives = ser.getInt();
+}
 
+// Multiplayer-only state, serialized only in multiplayer states so that
+// single-player states keep the historic format (see RomSettings).
+void WizardOfWorSettings::saveMultiplayerState(Serializer& ser) {
+  ser.putInt(m_reward_p2);
+  ser.putInt(m_score_p2);
+  ser.putInt(m_lives_p2);
+  ser.putBool(is_two_player);
+}
+
+void WizardOfWorSettings::loadMultiplayerState(Deserializer& ser) {
   m_reward_p2 = ser.getInt();
   m_score_p2 = ser.getInt();
   m_lives_p2 = ser.getInt();
   is_two_player = ser.getBool();
+}
+
+void WizardOfWorSettings::resetMultiplayerState() {
+  m_reward_p2 = 0;
+  m_score_p2 = 0;
+  m_lives_p2 = 3;
+  is_two_player = false;
 }
 
 DifficultyVect WizardOfWorSettings::getAvailableDifficulties() {

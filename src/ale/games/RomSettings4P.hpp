@@ -50,8 +50,9 @@ class RomSettings4P : public RomSettings2P {
   virtual reward_t getRewardP3() const = 0;
   virtual reward_t getRewardP4() const = 0;
   // gets lives left for players 3 and 4
-  virtual int livesP3() { return isTerminal() ? 0 : 1; }
-  virtual int livesP4() { return isTerminal() ? 0 : 1; }
+  // (as for player 2, these default to player 1's value)
+  virtual int livesP3() { return lives(); }
+  virtual int livesP4() { return lives(); }
   // gets list of avaliable modes for player 4
   virtual ModeVect get4PlayerModes() = 0;
   // enforces that 4 player games must override the setMode function

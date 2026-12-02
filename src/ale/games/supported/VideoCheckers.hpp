@@ -58,6 +58,15 @@ class VideoCheckersSettings : public RomSettings2P {
 
   void loadState(stella::Deserializer& ser) override;
 
+
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+
+  void saveMultiplayerState(stella::Serializer& ser) override;
+
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+
+  void resetMultiplayerState() override;
+
   int lives() override { return isTerminal() ? 0 : 1; }
 
   ModeVect getAvailableModes() override;

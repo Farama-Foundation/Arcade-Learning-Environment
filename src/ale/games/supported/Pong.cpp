@@ -86,32 +86,33 @@ void PongSettings::loadState(Deserializer& ser) {
 }
 
 // returns a list of mode that the game can be played in
-// Mode numbers are 0-indexed game variants (RAM 0x96), matching the numbering
-// ALE has always used for the single-player modes {0, 1}. Note this is offset
-// by -1 from MA-ALE, which numbered modes by the 1-indexed manual variants.
+// The single-player modes {0, 1} are ALE's historic numbering: the 0-indexed
+// game variant in RAM 0x96. The two- and four-player modes keep
+// Multi-Agent-ALE's numbering (the 1-indexed variant of the manual, so the RAM
+// value is mode - 1); the two ranges cannot collide as ALE never offered mode 2.
 ModeVect PongSettings::getAvailableModes() {
   return {0, 1};
 }
 ModeVect PongSettings::get2PlayerModes() {
-  return {2, 3,
-          8, 9,
-          12, 13,
-          18, 19,
-          22, 23, 24, 25, 26, 27,
-          34, 35,
-          38, 39,
-          42, 43, 44, 45};
+  return {3, 4,
+          9, 10,
+          13, 14,
+          19, 20,
+          23, 24, 25, 26, 27, 28,
+          35, 36,
+          39, 40,
+          43, 44, 45, 46};
 }
 ModeVect PongSettings::get4PlayerModes() {
-  return {4, 5, 6, 7,
-          10, 11,
-          14, 15, 16, 17,
-          20, 21,
-          28, 29, 30, 31,
-          32, 33,
-          36, 37,
-          40, 41,
-          46, 47, 48, 49};
+  return {5, 6, 7, 8,
+          11, 12,
+          15, 16, 17, 18,
+          21, 22,
+          29, 30, 31, 32,
+          33, 34,
+          37, 38,
+          41, 42,
+          47, 48, 49, 50};
 }
 
 // set the mode of the game
@@ -119,8 +120,9 @@ ModeVect PongSettings::get4PlayerModes() {
 void PongSettings::setMode(
     game_mode_t m, System& system,
     std::unique_ptr<StellaEnvironmentWrapper> environment) {
+  game_mode_t target = isModeSupported(m) ? m : m - 1;
   // press select until the correct mode is reached
-  while (readRam(&system, 0x96) != m) {
+  while (readRam(&system, 0x96) != target) {
     environment->pressSelect(2);
   }
   //reset the environment to apply changes.

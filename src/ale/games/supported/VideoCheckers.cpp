@@ -135,21 +135,34 @@ void VideoCheckersSettings::reset() {
 void VideoCheckersSettings::saveState(Serializer& ser) {
   ser.putInt(m_reward);
   ser.putBool(m_terminal);
+}
 
+void VideoCheckersSettings::loadState(Deserializer& ser) {
+  m_reward = ser.getInt();
+  m_terminal = ser.getBool();
+}
+
+// Multiplayer-only state, serialized only in multiplayer states so that
+// single-player states keep the historic format (see RomSettings).
+void VideoCheckersSettings::saveMultiplayerState(Serializer& ser) {
   ser.putInt(m_reward_p2);
   ser.putInt(turn_same_count);
   ser.putBool(m_is_white_turn);
   ser.putBool(two_player_mode);
 }
 
-void VideoCheckersSettings::loadState(Deserializer& ser) {
-  m_reward = ser.getInt();
-  m_terminal = ser.getBool();
-
+void VideoCheckersSettings::loadMultiplayerState(Deserializer& ser) {
   m_reward_p2 = ser.getInt();
   turn_same_count = ser.getInt();
   m_is_white_turn = ser.getBool();
   two_player_mode = ser.getBool();
+}
+
+void VideoCheckersSettings::resetMultiplayerState() {
+  m_reward_p2 = 0;
+  turn_same_count = 0;
+  m_is_white_turn = false;
+  two_player_mode = false;
 }
 
 ModeVect VideoCheckersSettings::getAvailableModes() {

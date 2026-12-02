@@ -140,8 +140,18 @@ void WarlordsSettings::setMode(
   game_mode_t byte_value = m - 1;
 
   // Press select until the correct mode is reached.
+  bool selected = false;
   while (readRam(&system, 0xd9) != byte_value) {
     environment->pressSelect(1);
+    selected = true;
+  }
+  // The game ignores the reset switch for a while after select is pressed,
+  // so without waiting every mode but the boot one (mode 1) stays on the
+  // selection screen. (Multi-Agent-ALE has this bug.)
+  if (selected) {
+    for (int i = 0; i < 60; i++) {
+      environment->act(PLAYER_A_NOOP, PLAYER_B_NOOP);
+    }
   }
   // reset the environment to apply changes.
   environment->softReset();

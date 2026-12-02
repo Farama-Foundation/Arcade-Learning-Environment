@@ -50,14 +50,26 @@ class MarioBrosSettings : public RomSettings2P {
 
   bool isMinimal(const Action& a) const override;
 
-  int lives() override { return isTerminal() ? 0 : m_lives; }
-  int livesP2() override { return isTerminal() ? 0 : m_lives_p2; }
+  // In two-player modes the game continues until both players are out of
+  // lives, so a player who is out while the other plays on reports -1
+  // (eliminated), as Warlords and Joust do.
+  int lives() override { return livesOf(m_lives); }
+  int livesP2() override { return livesOf(m_lives_p2); }
 
   void step(const stella::System& system) override;
 
   void saveState(stella::Serializer& ser) override;
 
   void loadState(stella::Deserializer& ser) override;
+
+
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+
+  void saveMultiplayerState(stella::Serializer& ser) override;
+
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+
+  void resetMultiplayerState() override;
 
   ModeVect getAvailableModes() override;
   ModeVect get2PlayerModes() override;
@@ -68,6 +80,11 @@ class MarioBrosSettings : public RomSettings2P {
   ActionVect getStartingActions() override;
 
  private:
+  int livesOf(int lives) const {
+    if (isTerminal()) return 0;
+    return (is_two_player && lives == 0) ? -1 : lives;
+  }
+
   bool m_terminal;
   reward_t m_reward;
   int m_score;

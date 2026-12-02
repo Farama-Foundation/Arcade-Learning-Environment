@@ -71,6 +71,11 @@ class TennisSettings : public RomSettings2P {
   // loads the state of the rom settings
   void loadState(stella::Deserializer& ser) override;
 
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+  void saveMultiplayerState(stella::Serializer& ser) override;
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+  void resetMultiplayerState() override;
+
   int lives() override { return 0; }
 
   // returns a list of mode that the game can be played in

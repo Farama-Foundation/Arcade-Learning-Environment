@@ -102,11 +102,6 @@ void MarioBrosSettings::saveState(Serializer& ser) {
   ser.putInt(m_score);
   ser.putInt(m_lives);
   ser.putBool(m_terminal);
-
-  ser.putInt(m_reward_p2);
-  ser.putInt(m_score_p2);
-  ser.putInt(m_lives_p2);
-  ser.putBool(is_two_player);
 }
 
 void MarioBrosSettings::loadState(Deserializer& ser) {
@@ -114,11 +109,29 @@ void MarioBrosSettings::loadState(Deserializer& ser) {
   m_score = ser.getInt();
   m_lives = ser.getInt();
   m_terminal = ser.getBool();
+}
 
+// Multiplayer-only state, serialized only in multiplayer states so that
+// single-player states keep the historic format (see RomSettings).
+void MarioBrosSettings::saveMultiplayerState(Serializer& ser) {
+  ser.putInt(m_reward_p2);
+  ser.putInt(m_score_p2);
+  ser.putInt(m_lives_p2);
+  ser.putBool(is_two_player);
+}
+
+void MarioBrosSettings::loadMultiplayerState(Deserializer& ser) {
   m_reward_p2 = ser.getInt();
   m_score_p2 = ser.getInt();
   m_lives_p2 = ser.getInt();
   is_two_player = ser.getBool();
+}
+
+void MarioBrosSettings::resetMultiplayerState() {
+  m_reward_p2 = 0;
+  m_score_p2 = 0;
+  m_lives_p2 = 0;
+  is_two_player = false;
 }
 
 // According to https://atariage.com/manual_html_page.php?SoftwareLabelID=286

@@ -56,6 +56,15 @@ class FlagCaptureSettings : public RomSettings2P {
 
   void loadState(stella::Deserializer& ser) override;
 
+
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+
+  void saveMultiplayerState(stella::Serializer& ser) override;
+
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+
+  void resetMultiplayerState() override;
+
   ModeVect getAvailableModes() override;
   ModeVect get2PlayerModes() override;
 

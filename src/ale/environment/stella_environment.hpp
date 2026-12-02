@@ -153,6 +153,9 @@ class StellaEnvironment {
 
   /** Drops illegal actions, such as the fire button in skiing. Note that this is different
    *   from the minimal set of actions. */
+  void noopIllegalActions(Action& player_a_action, Action& player_b_action);
+
+  /** Multi-player version: drops an illegal (player A range) action of one player. */
   void noopIllegalAction(Action& action);
 
   /** Processes the current emulator screen and saves it in m_screen */
