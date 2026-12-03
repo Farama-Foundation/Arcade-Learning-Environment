@@ -4,8 +4,9 @@ firstpage:
 lastpage:
 ---
 
-```{project-logo} _static/img/ale-text.png
+```{project-logo} _static/img/ale-text-transparent.png
 :alt: Arcade Learning Environment Logo
+:class: farama-black-logo-invert
 ```
 
 ```{project-heading}
@@ -47,6 +48,7 @@ env.close()
 getting-started
 env-spec
 environments
+environment-sets
 vector-environment
 multi-agent-environments
 wasm

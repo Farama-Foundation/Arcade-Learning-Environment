@@ -39,6 +39,102 @@ static std::once_flag tia_init_once;
 namespace ale {
 namespace stella {
 
+// ALE: helpers for saving the frame buffers and the mask table pointers in TIA::save().
+// The frame buffers are almost entirely flat, so (value, run-length) pairs take them from
+// 48000 bytes each down to a few KB.
+namespace {
+
+const uint32_t FRAME_BUFFER_SIZE = 160 * 300;
+
+// Pixels written per scanline; also the furthest a mask pointer is indexed by hpos.
+const uint32_t SCANLINE_WIDTH = 160;
+
+std::string rleEncode(const uint8_t* buffer, uint32_t length)
+{
+  std::string out;
+  out.reserve(4096);
+
+  uint32_t i = 0;
+  while(i < length)
+  {
+    const uint8_t value = buffer[i];
+    const uint32_t limit = ((length - i) < 255) ? (length - i) : 255;
+
+    // Most of a frame buffer is long flat runs, so compare eight bytes at a time against
+    // the repeated value before finishing byte-wise. Encoding is on the cloneState() path,
+    // which some callers run in a hot loop.
+    uint64_t repeated;
+    std::memset(&repeated, value, sizeof(repeated));
+
+    uint32_t run = 1;
+    while((run + 8) <= limit && std::memcmp(buffer + i + run, &repeated, 8) == 0)
+      run += 8;
+    while(run < limit && buffer[i + run] == value)
+      ++run;
+
+    out.push_back((char) value);
+    out.push_back((char) run);
+    i += run;
+  }
+
+  return out;
+}
+
+// Returns false on a malformed or truncated encoding rather than writing past the buffer:
+// a state blob can come from anywhere (ALEState::deserialize).
+bool rleDecode(const std::string& in, uint8_t* buffer, uint32_t length)
+{
+  if(in.size() % 2 != 0)
+    return false;
+
+  uint32_t written = 0;
+
+  for(std::string::size_type i = 0; (i + 1) < in.size(); i += 2)
+  {
+    uint32_t run = (uint8_t) in[i + 1];
+    if(run == 0 || (written + run) > length)
+      return false;
+
+    std::memset(buffer + written, (uint8_t) in[i], run);
+    written += run;
+  }
+
+  return written == length;
+}
+
+// ALE: a mask pointer is saved as an element offset into its static table, or as -1 when
+// it points at the optional `disabled` table (the Cosmic Ark path in updateFrame() points
+// myCurrentM0Mask at ourDisabledMaskTable).
+const int DISABLED_MASK_OFFSET = -1;
+
+template <typename T>
+int maskToOffset(const T* mask, const T* table, const T* disabled)
+{
+  if(disabled != nullptr && mask == disabled)
+    return DISABLED_MASK_OFFSET;
+  return (int)(mask - table);
+}
+
+// Returns false unless the offset leaves a full scanline of the table after it, since the
+// mask is indexed by horizontal position.
+template <typename T>
+bool offsetToMask(int offset, const T* table, size_t count, const T* disabled,
+                  const T*& mask)
+{
+  if(disabled != nullptr && offset == DISABLED_MASK_OFFSET)
+  {
+    mask = disabled;
+    return true;
+  }
+  if(offset < 0 || (size_t)offset + SCANLINE_WIDTH > count)
+    return false;
+  mask = table + offset;
+  return true;
+}
+
+}  // namespace
+
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 TIA::TIA(const Console& console, Settings& settings)
     : myConsole(console),
@@ -54,8 +150,8 @@ TIA::TIA(const Console& console, Settings& settings)
   uint32_t i;
 
   // Allocate buffers for two frame buffers
-  myCurrentFrameBuffer = new uint8_t[160 * 300];
-  myPreviousFrameBuffer = new uint8_t[160 * 300];
+  myCurrentFrameBuffer = new uint8_t[FRAME_BUFFER_SIZE];
+  myPreviousFrameBuffer = new uint8_t[FRAME_BUFFER_SIZE];
 
   myFrameGreyed = false;
   myPartialFrameFlag = false; //ALE : This was left uninitialized :(
@@ -371,13 +467,17 @@ bool TIA::save(Serializer& out)
     out.putInt(myCurrentGRP0);
     out.putInt(myCurrentGRP1);
 
-// pointers
-//  myCurrentBLMask = ourBallMaskTable[0][0];
-//  myCurrentM0Mask = ourMissleMaskTable[0][0][0];
-//  myCurrentM1Mask = ourMissleMaskTable[0][0][0];
-//  myCurrentP0Mask = ourPlayerMaskTable[0][0][0];
-//  myCurrentP1Mask = ourPlayerMaskTable[0][0][0];
-//  myCurrentPFMask = ourPlayfieldTable[0];
+    // ALE: the mask pointers are only recomputed when their register is next poked, so
+    // until then they are live state the next frame is drawn with.
+    const uint8_t* noDisabled = nullptr;
+    out.putInt(maskToOffset(myCurrentBLMask, &ourBallMaskTable[0][0][0], noDisabled));
+    out.putInt(maskToOffset(myCurrentM0Mask, &ourMissleMaskTable[0][0][0][0],
+                            &ourDisabledMaskTable[0]));
+    out.putInt(maskToOffset(myCurrentM1Mask, &ourMissleMaskTable[0][0][0][0], noDisabled));
+    out.putInt(maskToOffset(myCurrentP0Mask, &ourPlayerMaskTable[0][0][0][0], noDisabled));
+    out.putInt(maskToOffset(myCurrentP1Mask, &ourPlayerMaskTable[0][0][0][0], noDisabled));
+    out.putInt(maskToOffset(myCurrentPFMask, &ourPlayfieldTable[0][0],
+                            (const uint32_t*) nullptr));
 
     out.putInt(myLastHMOVEClock);
     out.putBool(myHMOVEBlankEnabled);
@@ -391,6 +491,18 @@ bool TIA::save(Serializer& out)
     // rebases the cycle counters, so a restore into an emulator whose flag disagrees runs
     // a different number of cycles in its next frame.
     out.putBool(myPartialFrameFlag);
+
+    // ALE: the write cursor is only rebased by startFrame(), so a mid-frame restore needs
+    // it to keep drawing at the right place. Saved as an offset: the buffers are per-instance.
+    out.putInt((int)(myFramePointer - myCurrentFrameBuffer));
+
+    // ALE: without it a restored partial frame can be greyed out twice or not at all.
+    out.putBool(myFrameGreyed);
+
+    // ALE: games that repaint only part of the screen show pixels from earlier frames, and
+    // the previous buffer feeds color averaging, so both buffers are part of the state.
+    out.putString(rleEncode(myCurrentFrameBuffer, FRAME_BUFFER_SIZE));
+    out.putString(rleEncode(myPreviousFrameBuffer, FRAME_BUFFER_SIZE));
 
     // Save the sound sample stuff ...
     mySound->save(out);
@@ -481,13 +593,26 @@ bool TIA::load(Deserializer& in)
     myCurrentGRP0 = (uint8_t) in.getInt();
     myCurrentGRP1 = (uint8_t) in.getInt();
 
-// pointers
-//  myCurrentBLMask = ourBallMaskTable[0][0];
-//  myCurrentM0Mask = ourMissleMaskTable[0][0][0];
-//  myCurrentM1Mask = ourMissleMaskTable[0][0][0];
-//  myCurrentP0Mask = ourPlayerMaskTable[0][0][0];
-//  myCurrentP1Mask = ourPlayerMaskTable[0][0][0];
-//  myCurrentPFMask = ourPlayfieldTable[0];
+    // ALE: see the matching comment in save(). A state blob can come from anywhere
+    // (ALEState::deserialize), so an offset that would index outside its table fails the load.
+    const size_t ballMaskCount = sizeof(ourBallMaskTable) / sizeof(uint8_t);
+    const size_t missleMaskCount = sizeof(ourMissleMaskTable) / sizeof(uint8_t);
+    const size_t playerMaskCount = sizeof(ourPlayerMaskTable) / sizeof(uint8_t);
+    const size_t playfieldCount = sizeof(ourPlayfieldTable) / sizeof(uint32_t);
+    const uint8_t* noDisabled = nullptr;
+    if(!offsetToMask((int) in.getInt(), &ourBallMaskTable[0][0][0], ballMaskCount,
+                     noDisabled, myCurrentBLMask) ||
+       !offsetToMask((int) in.getInt(), &ourMissleMaskTable[0][0][0][0], missleMaskCount,
+                     &ourDisabledMaskTable[0], myCurrentM0Mask) ||
+       !offsetToMask((int) in.getInt(), &ourMissleMaskTable[0][0][0][0], missleMaskCount,
+                     noDisabled, myCurrentM1Mask) ||
+       !offsetToMask((int) in.getInt(), &ourPlayerMaskTable[0][0][0][0], playerMaskCount,
+                     noDisabled, myCurrentP0Mask) ||
+       !offsetToMask((int) in.getInt(), &ourPlayerMaskTable[0][0][0][0], playerMaskCount,
+                     noDisabled, myCurrentP1Mask) ||
+       !offsetToMask((int) in.getInt(), &ourPlayfieldTable[0][0], playfieldCount,
+                     (const uint32_t*) nullptr, myCurrentPFMask))
+      return false;
 
     myLastHMOVEClock = (int) in.getInt();
     myHMOVEBlankEnabled = in.getBool();
@@ -498,6 +623,23 @@ bool TIA::load(Deserializer& in)
     myDumpDisabledCycle = (int) in.getInt();
 
     myPartialFrameFlag = in.getBool();
+
+    // ALE: see the matching comment in save(). updateFrameScanline() writes up to a
+    // scanline from the cursor, so it must leave that much buffer (display heights in the
+    // properties top out at 280 of the 300 lines).
+    int framePointerOffset = (int) in.getInt();
+    if(framePointerOffset < 0 ||
+       framePointerOffset > (int)(FRAME_BUFFER_SIZE - SCANLINE_WIDTH))
+      return false;
+    myFramePointer = myCurrentFrameBuffer + framePointerOffset;
+
+    myFrameGreyed = in.getBool();
+
+    // ALE: see the matching comment in save(). Restored by role, not by address - the two
+    // buffers are per-instance allocations that startFrame() swaps.
+    if(!rleDecode(in.getString(), myCurrentFrameBuffer, FRAME_BUFFER_SIZE) ||
+       !rleDecode(in.getString(), myPreviousFrameBuffer, FRAME_BUFFER_SIZE))
+      return false;
 
     // Load the sound sample stuff ...
     mySound->load(in);
@@ -1130,6 +1272,14 @@ void TIA::computePlayfieldMaskTable()
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// ALE: Render selects whether this scanline's pixels are written to the frame
+// buffer. Every frame buffer store below is guarded by it, and the eight cases
+// whose body does nothing but store skip their body outright so the mask walk
+// goes too. Nothing else changes: the collision registers, myFramePointer and
+// every other piece of TIA state are updated identically either way.
+// Render = false replaces the hand-maintained updateFrameScanlineFast copy and
+// is used when "fast_tia_update" is set.
+template <bool Render>
 inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
 {
   // Calculate the ending frame pointer value
@@ -1138,6 +1288,7 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
   // See if we're in the vertical blank region
   if(myVBLANK & 0x02)
   {
+    if constexpr (Render)
     std::memset(myFramePointer, 0, clocksToUpdate);
   }
   // Handle all other possible combinations
@@ -1151,6 +1302,7 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
       case 0x00 | PriorityBit:
       case 0x00 | PriorityBit | ScoreBit:
       {
+        if constexpr (!Render) break;
         std::memset(myFramePointer, myCOLUBK, clocksToUpdate);
         break;
       }
@@ -1159,6 +1311,7 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
       case myPFBit:
       case myPFBit | PriorityBit:
       {
+        if constexpr (!Render) break;
         const uint32_t* mask = &myCurrentPFMask[hpos];
 
         // Update a uint8_t at a time until reaching a uint32_t boundary
@@ -1180,6 +1333,7 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
       case myPFBit | ScoreBit:
       case myPFBit | ScoreBit | PriorityBit:
       {
+        if constexpr (!Render) break;
         const uint32_t* mask = &myCurrentPFMask[hpos];
 
         // Update a uint8_t at a time until reaching a uint32_t boundary
@@ -1206,12 +1360,14 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
       case myP0Bit | PriorityBit:
       case myP0Bit | ScoreBit | PriorityBit:
       {
+        if constexpr (!Render) break;
         const uint8_t* mP0 = &myCurrentP0Mask[hpos];
 
         while(myFramePointer < ending)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP0)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mP0 += 4; myFramePointer += 4;
           }
@@ -1230,12 +1386,14 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
       case myP1Bit | PriorityBit:
       case myP1Bit | ScoreBit | PriorityBit:
       {
+        if constexpr (!Render) break;
         const uint8_t* mP1 = &myCurrentP1Mask[hpos];
 
         while(myFramePointer < ending)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP1)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mP1 += 4; myFramePointer += 4;
           }
@@ -1262,11 +1420,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP0 &&
               !*(uint32_t*)mP1)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mP0 += 4; mP1 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = (myCurrentGRP0 & *mP0) ?
                 myCOLUP0 : ((myCurrentGRP1 & *mP1) ? myCOLUP1 : myCOLUBK);
 
@@ -1285,12 +1445,14 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
       case myM0Bit | PriorityBit:
       case myM0Bit | ScoreBit | PriorityBit:
       {
+        if constexpr (!Render) break;
         const uint8_t* mM0 = &myCurrentM0Mask[hpos];
 
         while(myFramePointer < ending)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mM0)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mM0 += 4; myFramePointer += 4;
           }
@@ -1309,12 +1471,14 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
       case myM1Bit | PriorityBit:
       case myM1Bit | ScoreBit | PriorityBit:
       {
+        if constexpr (!Render) break;
         const uint8_t* mM1 = &myCurrentM1Mask[hpos];
 
         while(myFramePointer < ending)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mM1)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mM1 += 4; myFramePointer += 4;
           }
@@ -1333,12 +1497,14 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
       case myBLBit | PriorityBit:
       case myBLBit | ScoreBit | PriorityBit:
       {
+        if constexpr (!Render) break;
         const uint8_t* mBL = &myCurrentBLMask[hpos];
 
         while(myFramePointer < ending)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mBL += 4; myFramePointer += 4;
           }
@@ -1364,11 +1530,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mM0 && !*(uint32_t*)mM1)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mM0 += 4; mM1 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = *mM0 ? myCOLUP0 : (*mM1 ? myCOLUP1 : myCOLUBK);
 
             if(*mM0 && *mM1)
@@ -1391,11 +1559,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL && !*(uint32_t*)mM0)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mBL += 4; mM0 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = (*mM0 ? myCOLUP0 : (*mBL ? myCOLUPF : myCOLUBK));
 
             if(*mBL && *mM0)
@@ -1418,11 +1588,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL && !*(uint32_t*)mM0)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mBL += 4; mM0 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = (*mBL ? myCOLUPF : (*mM0 ? myCOLUP0 : myCOLUBK));
 
             if(*mBL && *mM0)
@@ -1446,11 +1618,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL &&
               !*(uint32_t*)mM1)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mBL += 4; mM1 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = (*mM1 ? myCOLUP1 : (*mBL ? myCOLUPF : myCOLUBK));
 
             if(*mBL && *mM1)
@@ -1474,11 +1648,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL &&
               !*(uint32_t*)mM1)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mBL += 4; mM1 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = (*mBL ? myCOLUPF : (*mM1 ? myCOLUP1 : myCOLUBK));
 
             if(*mBL && *mM1)
@@ -1501,11 +1677,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP1 && !*(uint32_t*)mBL)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mBL += 4; mP1 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = (myCurrentGRP1 & *mP1) ? myCOLUP1 :
                 (*mBL ? myCOLUPF : myCOLUBK);
 
@@ -1529,11 +1707,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP1 && !*(uint32_t*)mBL)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = myCOLUBK;
             mBL += 4; mP1 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = *mBL ? myCOLUPF :
                 ((myCurrentGRP1 & *mP1) ? myCOLUP1 : myCOLUBK);
 
@@ -1556,11 +1736,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP0)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = (myPF & *mPF) ? myCOLUPF : myCOLUBK;
             mPF += 4; mP0 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = (myCurrentGRP0 & *mP0) ?
                   myCOLUP0 : ((myPF & *mPF) ? myCOLUPF : myCOLUBK);
 
@@ -1584,11 +1766,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP0)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = (myPF & *mPF) ? myCOLUPF : myCOLUBK;
             mPF += 4; mP0 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = (myPF & *mPF) ? myCOLUPF :
                 ((myCurrentGRP0 & *mP0) ? myCOLUP0 : myCOLUBK);
 
@@ -1612,11 +1796,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP1)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = (myPF & *mPF) ? myCOLUPF : myCOLUBK;
             mPF += 4; mP1 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = (myCurrentGRP1 & *mP1) ?
                   myCOLUP1 : ((myPF & *mPF) ? myCOLUPF : myCOLUBK);
 
@@ -1640,11 +1826,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP1)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = (myPF & *mPF) ? myCOLUPF : myCOLUBK;
             mPF += 4; mP1 += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = (myPF & *mPF) ? myCOLUPF :
                 ((myCurrentGRP1 & *mP1) ? myCOLUP1 : myCOLUBK);
 
@@ -1669,11 +1857,13 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
         {
           if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL)
           {
+            if constexpr (Render)
             *(uint32_t*)myFramePointer = (myPF & *mPF) ? myCOLUPF : myCOLUBK;
             mPF += 4; mBL += 4; myFramePointer += 4;
           }
           else
           {
+            if constexpr (Render)
             *myFramePointer = ((myPF & *mPF) || *mBL) ? myCOLUPF : myCOLUBK;
 
             if((myPF & *mPF) && *mBL)
@@ -1708,6 +1898,7 @@ inline void TIA::updateFrameScanline(uint32_t clocksToUpdate, uint32_t hpos)
             enabled |= myM0Bit;
 
           myCollision |= ourCollisionTable[enabled];
+          if constexpr (Render)
           *myFramePointer = myColor[myPriorityEncoder[hpos < 80 ? 0 : 1]
               [enabled | myPlayfieldPriorityAndScore]];
         }
@@ -1784,10 +1975,10 @@ inline void TIA::updateFrame(int clock)
     if(clocksToUpdate != 0)
     {
       if (fastUpdate)
-        updateFrameScanlineFast(clocksToUpdate,
+        updateFrameScanline<false>(clocksToUpdate,
           clocksFromStartOfScanLine - HBLANK);
       else
-        updateFrameScanline(clocksToUpdate, clocksFromStartOfScanLine - HBLANK);
+        updateFrameScanline<true>(clocksToUpdate, clocksFromStartOfScanLine - HBLANK);
     }
 
     // Handle HMOVE blanks if they are enabled
@@ -2990,603 +3181,6 @@ TIA& TIA::operator = (const TIA&)
   assert(false);
 
   return *this;
-}
-
-// MGB
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-inline void TIA::updateFrameScanlineFast(uint32_t clocksToUpdate, uint32_t hpos)
-{
-  // Calculate the ending frame pointer value
-  uint8_t* ending = myFramePointer + clocksToUpdate;
-
-  // See if we're in the vertical blank region
-  if(myVBLANK & 0x02)
-  {
-    // @strip memset(myFramePointer, 0, clocksToUpdate);
-  }
-  // Handle all other possible combinations
-  else
-  {
-    switch(myEnabledObjects | myPlayfieldPriorityAndScore)
-    {
-      // Background
-      case 0x00:
-      case 0x00 | ScoreBit:
-      case 0x00 | PriorityBit:
-      case 0x00 | PriorityBit | ScoreBit:
-      /* @strip {
-        memset(myFramePointer, myCOLUBK, clocksToUpdate);
-        break;
-      } */
-      break;
-
-      // Playfield is enabled and the score bit is not set
-      case myPFBit:
-      case myPFBit | PriorityBit:
-      /* @strip
-      {
-        const uint32_t* mask = &myCurrentPFMask[hpos];
-
-        // Update a uint8_t at a time until reaching a uint32_t boundary
-        for(; ((uintptr_t)myFramePointer & 0x03) && (myFramePointer < ending);
-            ++myFramePointer, ++mask)
-        {
-          *myFramePointer = (myPF & *mask) ? myCOLUPF : myCOLUBK;
-        }
-
-        // Now, update a uint32_t at a time
-        for(; myFramePointer < ending; myFramePointer += 4, mask += 4)
-        {
-          *((uint32_t*)myFramePointer) = (myPF & *mask) ? myCOLUPF : myCOLUBK;
-        }
-        break;
-      } */ break;
-
-      // Playfield is enabled and the score bit is set
-      case myPFBit | ScoreBit:
-      case myPFBit | ScoreBit | PriorityBit:
-      /* @strip {
-        const uint32_t* mask = &myCurrentPFMask[hpos];
-
-        // Update a uint8_t at a time until reaching a uint32_t boundary
-        for(; ((uintptr_t)myFramePointer & 0x03) && (myFramePointer < ending);
-            ++myFramePointer, ++mask, ++hpos)
-        {
-          *myFramePointer = (myPF & *mask) ?
-              (hpos < 80 ? myCOLUP0 : myCOLUP1) : myCOLUBK;
-        }
-
-        // Now, update a uint32_t at a time
-        for(; myFramePointer < ending;
-            myFramePointer += 4, mask += 4, hpos += 4)
-        {
-          *((uint32_t*)myFramePointer) = (myPF & *mask) ?
-              (hpos < 80 ? myCOLUP0 : myCOLUP1) : myCOLUBK;
-        }
-        break;
-      } */
-      break;
-
-      // Player 0 is enabled
-      case myP0Bit:
-      case myP0Bit | ScoreBit:
-      case myP0Bit | PriorityBit:
-      case myP0Bit | ScoreBit | PriorityBit:
-      /* @strip {
-        const uint8_t* mP0 = &myCurrentP0Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP0)
-          {
-            *(uint32_t*)myFramePointer = myCOLUBK;
-            mP0 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            *myFramePointer = (myCurrentGRP0 & *mP0) ? myCOLUP0 : myCOLUBK;
-            ++mP0; ++myFramePointer;
-          }
-        }
-        break;
-      } */
-
-      // Player 1 is enabled
-      case myP1Bit:
-      case myP1Bit | ScoreBit:
-      case myP1Bit | PriorityBit:
-      case myP1Bit | ScoreBit | PriorityBit:
-      /* @strip {
-        const uint8_t* mP1 = &myCurrentP1Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP1)
-          {
-            *(uint32_t*)myFramePointer = myCOLUBK;
-            mP1 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            *myFramePointer = (myCurrentGRP1 & *mP1) ? myCOLUP1 : myCOLUBK;
-            ++mP1; ++myFramePointer;
-          }
-        }
-        break;
-      } */
-
-      // Player 0 and 1 are enabled
-      case myP0Bit | myP1Bit:
-      case myP0Bit | myP1Bit | ScoreBit:
-      case myP0Bit | myP1Bit | PriorityBit:
-      case myP0Bit | myP1Bit | ScoreBit | PriorityBit:
-      {
-        const uint8_t* mP0 = &myCurrentP0Mask[hpos];
-        const uint8_t* mP1 = &myCurrentP1Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP0 &&
-              !*(uint32_t*)mP1)
-          {
-            // @strip *(uint32_t*)myFramePointer = myCOLUBK;
-            mP0 += 4; mP1 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            /* @strip *myFramePointer = (myCurrentGRP0 & *mP0) ?
-                myCOLUP0 : ((myCurrentGRP1 & *mP1) ? myCOLUP1 : myCOLUBK);
-            */
-
-            if((myCurrentGRP0 & *mP0) && (myCurrentGRP1 & *mP1))
-              myCollision |= ourCollisionTable[myP0Bit | myP1Bit];
-
-            ++mP0; ++mP1; ++myFramePointer;
-          }
-        }
-        break;
-      }
-
-      // Missle 0 is enabled
-      case myM0Bit:
-      case myM0Bit | ScoreBit:
-      case myM0Bit | PriorityBit:
-      case myM0Bit | ScoreBit | PriorityBit:
-      /* @strip {
-        const uint8_t* mM0 = &myCurrentM0Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mM0)
-          {
-            *(uint32_t*)myFramePointer = myCOLUBK;
-            mM0 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            *myFramePointer = *mM0 ? myCOLUP0 : myCOLUBK;
-            ++mM0; ++myFramePointer;
-          }
-        }
-        break;
-      } */
-      break;
-
-      // Missle 1 is enabled
-      case myM1Bit:
-      case myM1Bit | ScoreBit:
-      case myM1Bit | PriorityBit:
-      case myM1Bit | ScoreBit | PriorityBit:
-      /* @strip {
-        const uint8_t* mM1 = &myCurrentM1Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mM1)
-          {
-            *(uint32_t*)myFramePointer = myCOLUBK;
-            mM1 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            *myFramePointer = *mM1 ? myCOLUP1 : myCOLUBK;
-            ++mM1; ++myFramePointer;
-          }
-        }
-        break;
-      } */
-      break;
-
-      // Ball is enabled
-      case myBLBit:
-      case myBLBit | ScoreBit:
-      case myBLBit | PriorityBit:
-      case myBLBit | ScoreBit | PriorityBit:
-      /* @strip {
-        const uint8_t* mBL = &myCurrentBLMask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL)
-          {
-            *(uint32_t*)myFramePointer = myCOLUBK;
-            mBL += 4; myFramePointer += 4;
-          }
-          else
-          {
-            *myFramePointer = *mBL ? myCOLUPF : myCOLUBK;
-            ++mBL; ++myFramePointer;
-          }
-        }
-        break;
-      } */
-      break;
-
-      // Missle 0 and 1 are enabled
-      case myM0Bit | myM1Bit:
-      case myM0Bit | myM1Bit | ScoreBit:
-      case myM0Bit | myM1Bit | PriorityBit:
-      case myM0Bit | myM1Bit | ScoreBit | PriorityBit:
-      {
-        const uint8_t* mM0 = &myCurrentM0Mask[hpos];
-        const uint8_t* mM1 = &myCurrentM1Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mM0 && !*(uint32_t*)mM1)
-          {
-            // @strip *(uint32_t*)myFramePointer = myCOLUBK;
-            mM0 += 4; mM1 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            // @strip *myFramePointer = *mM0 ? myCOLUP0 : (*mM1 ? myCOLUP1 : myCOLUBK);
-
-            if(*mM0 && *mM1)
-              myCollision |= ourCollisionTable[myM0Bit | myM1Bit];
-
-            ++mM0; ++mM1; ++myFramePointer;
-          }
-        }
-        break;
-      }
-
-      // Ball and Missle 0 are enabled and playfield priority is not set
-      case myBLBit | myM0Bit:
-      case myBLBit | myM0Bit | ScoreBit:
-      {
-        const uint8_t* mBL = &myCurrentBLMask[hpos];
-        const uint8_t* mM0 = &myCurrentM0Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL && !*(uint32_t*)mM0)
-          {
-            // @strip *(uint32_t*)myFramePointer = myCOLUBK;
-            mBL += 4; mM0 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            // @strip *myFramePointer = (*mM0 ? myCOLUP0 : (*mBL ? myCOLUPF : myCOLUBK));
-
-            if(*mBL && *mM0)
-              myCollision |= ourCollisionTable[myBLBit | myM0Bit];
-
-            ++mBL; ++mM0; ++myFramePointer;
-          }
-        }
-        break;
-      }
-
-      // Ball and Missle 0 are enabled and playfield priority is set
-      case myBLBit | myM0Bit | PriorityBit:
-      case myBLBit | myM0Bit | ScoreBit | PriorityBit:
-      {
-        const uint8_t* mBL = &myCurrentBLMask[hpos];
-        const uint8_t* mM0 = &myCurrentM0Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL && !*(uint32_t*)mM0)
-          {
-            // @strip *(uint32_t*)myFramePointer = myCOLUBK;
-            mBL += 4; mM0 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            // @strip *myFramePointer = (*mBL ? myCOLUPF : (*mM0 ? myCOLUP0 : myCOLUBK));
-
-            if(*mBL && *mM0)
-              myCollision |= ourCollisionTable[myBLBit | myM0Bit];
-
-            ++mBL; ++mM0; ++myFramePointer;
-          }
-        }
-        break;
-      }
-
-      // Ball and Missle 1 are enabled and playfield priority is not set
-      case myBLBit | myM1Bit:
-      case myBLBit | myM1Bit | ScoreBit:
-      {
-        const uint8_t* mBL = &myCurrentBLMask[hpos];
-        const uint8_t* mM1 = &myCurrentM1Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL &&
-              !*(uint32_t*)mM1)
-          {
-            // @strip *(uint32_t*)myFramePointer = myCOLUBK;
-            mBL += 4; mM1 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            // @strip *myFramePointer = (*mM1 ? myCOLUP1 : (*mBL ? myCOLUPF : myCOLUBK));
-
-            if(*mBL && *mM1)
-              myCollision |= ourCollisionTable[myBLBit | myM1Bit];
-
-            ++mBL; ++mM1; ++myFramePointer;
-          }
-        }
-        break;
-      }
-
-      // Ball and Missle 1 are enabled and playfield priority is set
-      case myBLBit | myM1Bit | PriorityBit:
-      case myBLBit | myM1Bit | ScoreBit | PriorityBit:
-      {
-        const uint8_t* mBL = &myCurrentBLMask[hpos];
-        const uint8_t* mM1 = &myCurrentM1Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL &&
-              !*(uint32_t*)mM1)
-          {
-            // @strip *(uint32_t*)myFramePointer = myCOLUBK;
-            mBL += 4; mM1 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            // @strip *myFramePointer = (*mBL ? myCOLUPF : (*mM1 ? myCOLUP1 : myCOLUBK));
-
-            if(*mBL && *mM1)
-              myCollision |= ourCollisionTable[myBLBit | myM1Bit];
-
-            ++mBL; ++mM1; ++myFramePointer;
-          }
-        }
-        break;
-      }
-
-      // Ball and Player 1 are enabled and playfield priority is not set
-      case myBLBit | myP1Bit:
-      case myBLBit | myP1Bit | ScoreBit:
-      {
-        const uint8_t* mBL = &myCurrentBLMask[hpos];
-        const uint8_t* mP1 = &myCurrentP1Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP1 && !*(uint32_t*)mBL)
-          {
-            // @strip *(uint32_t*)myFramePointer = myCOLUBK;
-            mBL += 4; mP1 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            /* @strip *myFramePointer = (myCurrentGRP1 & *mP1) ? myCOLUP1 :
-                (*mBL ? myCOLUPF : myCOLUBK); */
-
-            if(*mBL && (myCurrentGRP1 & *mP1))
-              myCollision |= ourCollisionTable[myBLBit | myP1Bit];
-
-            ++mBL; ++mP1; ++myFramePointer;
-          }
-        }
-        break;
-      }
-
-      // Ball and Player 1 are enabled and playfield priority is set
-      case myBLBit | myP1Bit | PriorityBit:
-      case myBLBit | myP1Bit | PriorityBit | ScoreBit:
-      {
-        const uint8_t* mBL = &myCurrentBLMask[hpos];
-        const uint8_t* mP1 = &myCurrentP1Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP1 && !*(uint32_t*)mBL)
-          {
-            // @strip *(uint32_t*)myFramePointer = myCOLUBK;
-            mBL += 4; mP1 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            /* @strip *myFramePointer = *mBL ? myCOLUPF :
-                ((myCurrentGRP1 & *mP1) ? myCOLUP1 : myCOLUBK); */
-
-            if(*mBL && (myCurrentGRP1 & *mP1))
-              myCollision |= ourCollisionTable[myBLBit | myP1Bit];
-
-            ++mBL; ++mP1; ++myFramePointer;
-          }
-        }
-        break;
-      }
-
-      // Playfield and Player 0 are enabled and playfield priority is not set
-      case myPFBit | myP0Bit:
-      {
-        const uint32_t* mPF = &myCurrentPFMask[hpos];
-        const uint8_t* mP0 = &myCurrentP0Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP0)
-          {
-            // @strip *(uint32_t*)myFramePointer = (myPF & *mPF) ? myCOLUPF : myCOLUBK;
-            mPF += 4; mP0 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            /* @strip *myFramePointer = (myCurrentGRP0 & *mP0) ?
-                  myCOLUP0 : ((myPF & *mPF) ? myCOLUPF : myCOLUBK); */
-
-            if((myPF & *mPF) && (myCurrentGRP0 & *mP0))
-              myCollision |= ourCollisionTable[myPFBit | myP0Bit];
-
-            ++mPF; ++mP0; ++myFramePointer;
-          }
-        }
-
-        break;
-      }
-
-      // Playfield and Player 0 are enabled and playfield priority is set
-      case myPFBit | myP0Bit | PriorityBit:
-      {
-        const uint32_t* mPF = &myCurrentPFMask[hpos];
-        const uint8_t* mP0 = &myCurrentP0Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP0)
-          {
-            // @strip *(uint32_t*)myFramePointer = (myPF & *mPF) ? myCOLUPF : myCOLUBK;
-            mPF += 4; mP0 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            /* @strip *myFramePointer = (myPF & *mPF) ? myCOLUPF :
-                ((myCurrentGRP0 & *mP0) ? myCOLUP0 : myCOLUBK); */
-
-            if((myPF & *mPF) && (myCurrentGRP0 & *mP0))
-              myCollision |= ourCollisionTable[myPFBit | myP0Bit];
-
-            ++mPF; ++mP0; ++myFramePointer;
-          }
-        }
-
-        break;
-      }
-
-      // Playfield and Player 1 are enabled and playfield priority is not set
-      case myPFBit | myP1Bit:
-      {
-        const uint32_t* mPF = &myCurrentPFMask[hpos];
-        const uint8_t* mP1 = &myCurrentP1Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP1)
-          {
-            // @strip *(uint32_t*)myFramePointer = (myPF & *mPF) ? myCOLUPF : myCOLUBK;
-            mPF += 4; mP1 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            /* @strip *myFramePointer = (myCurrentGRP1 & *mP1) ?
-                  myCOLUP1 : ((myPF & *mPF) ? myCOLUPF : myCOLUBK); */
-
-            if((myPF & *mPF) && (myCurrentGRP1 & *mP1))
-              myCollision |= ourCollisionTable[myPFBit | myP1Bit];
-
-            ++mPF; ++mP1; ++myFramePointer;
-          }
-        }
-
-        break;
-      }
-
-      // Playfield and Player 1 are enabled and playfield priority is set
-      case myPFBit | myP1Bit | PriorityBit:
-      {
-        const uint32_t* mPF = &myCurrentPFMask[hpos];
-        const uint8_t* mP1 = &myCurrentP1Mask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mP1)
-          {
-            // @strip *(uint32_t*)myFramePointer = (myPF & *mPF) ? myCOLUPF : myCOLUBK;
-            mPF += 4; mP1 += 4; myFramePointer += 4;
-          }
-          else
-          {
-            /* @strip *myFramePointer = (myPF & *mPF) ? myCOLUPF :
-                ((myCurrentGRP1 & *mP1) ? myCOLUP1 : myCOLUBK); */
-
-            if((myPF & *mPF) && (myCurrentGRP1 & *mP1))
-              myCollision |= ourCollisionTable[myPFBit | myP1Bit];
-
-            ++mPF; ++mP1; ++myFramePointer;
-          }
-        }
-
-        break;
-      }
-
-      // Playfield and Ball are enabled
-      case myPFBit | myBLBit:
-      case myPFBit | myBLBit | PriorityBit:
-      {
-        const uint32_t* mPF = &myCurrentPFMask[hpos];
-        const uint8_t* mBL = &myCurrentBLMask[hpos];
-
-        while(myFramePointer < ending)
-        {
-          if(!((uintptr_t)myFramePointer & 0x03) && !*(uint32_t*)mBL)
-          {
-            // @strip *(uint32_t*)myFramePointer = (myPF & *mPF) ? myCOLUPF : myCOLUBK;
-            mPF += 4; mBL += 4; myFramePointer += 4;
-          }
-          else
-          {
-            // @strip *myFramePointer = ((myPF & *mPF) || *mBL) ? myCOLUPF : myCOLUBK;
-
-            if((myPF & *mPF) && *mBL)
-              myCollision |= ourCollisionTable[myPFBit | myBLBit];
-
-            ++mPF; ++mBL; ++myFramePointer;
-          }
-        }
-        break;
-      }
-
-      // Handle all of the other cases
-      default:
-      {
-        for(; myFramePointer < ending; ++myFramePointer, ++hpos)
-        {
-          uint8_t enabled = (myPF & myCurrentPFMask[hpos]) ? myPFBit : 0;
-
-          if((myEnabledObjects & myBLBit) && myCurrentBLMask[hpos])
-            enabled |= myBLBit;
-
-          if(myCurrentGRP1 & myCurrentP1Mask[hpos])
-            enabled |= myP1Bit;
-
-          if((myEnabledObjects & myM1Bit) && myCurrentM1Mask[hpos])
-            enabled |= myM1Bit;
-
-          if(myCurrentGRP0 & myCurrentP0Mask[hpos])
-            enabled |= myP0Bit;
-
-          if((myEnabledObjects & myM0Bit) && myCurrentM0Mask[hpos])
-            enabled |= myM0Bit;
-
-          myCollision |= ourCollisionTable[enabled];
-          /* @strip *myFramePointer = myColor[myPriorityEncoder[hpos < 80 ? 0 : 1]
-              [enabled | myPlayfieldPriorityAndScore]]; */
-        }
-        break;
-      }
-    }
-  }
-  myFramePointer = ending;
 }
 
 }  // namespace stella
