@@ -1,0 +1,36 @@
+# Arcade Learning Environment
+
+> The Arcade Learning Environment (ALE) is a framework for developing AI agents on Atari 2600 games, built on the Stella emulator. It provides a C++ interface and a Python package, `ale-py`, whose environments follow the Gymnasium API. The ROMs are included in `ale-py`.
+
+Key points for using ALE from Python:
+
+- Install with `pip install ale-py`. Register the environments with Gymnasium before calling `make`: `import gymnasium as gym; import ale_py; gym.register_envs(ale_py)`.
+- Environment IDs have the form `ALE/<Game>-v5` (e.g., `ALE/Breakout-v5`, `ALE/Pong-v5`). The `v5` environments use sticky actions (`repeat_action_probability=0.25`) and `frameskip=4` by default; older `-v0`/`-v4` and `NoFrameskip` IDs exist for reproducing earlier work.
+- Common `make` arguments: `obs_type` (`"rgb"`, `"grayscale"`, `"ram"`), `frameskip`, `repeat_action_probability`, `full_action_space`, `continuous` and `render_mode` (`"human"` or `"rgb_array"`).
+- For high-throughput training, `ale_py.vector_env.AtariVectorEnv` runs many environments in parallel in C++ with built-in preprocessing.
+
+Every page is also available as markdown by replacing the trailing `/` of its URL with `.md` (e.g., https://ale.farama.org/env-spec.md), as linked below. These URLs are for the latest release; the docs for the main branch and older releases are at `https://ale.farama.org/main/` and `https://ale.farama.org/v<version>/`.
+
+## Introduction
+
+- [Installation](https://ale.farama.org/getting-started.md): Supported platforms, installing `ale-py`, and a first Gymnasium example
+- [Environment Specifications](https://ale.farama.org/env-spec.md): Stochasticity (sticky actions), frame skipping, terminal and life-loss signals, and the full list of ALE settings
+- [Environments](https://ale.farama.org/environments.md): All Atari games, the shared action/observation spaces, `make` arguments and the version history (`v0`, `v4`, `v5`) of the environment IDs; each game has its own page (e.g., [Breakout](https://ale.farama.org/environments/breakout.md))
+- [Environment Sets](https://ale.farama.org/environment-sets.md): Commonly used benchmark subsets: the [complete list](https://ale.farama.org/environments/complete_list.md), [Atari 57](https://ale.farama.org/environments/atari_57.md) and the [games previously in OpenAI Gym](https://ale.farama.org/environments/gym.md)
+- [Vector Environment](https://ale.farama.org/vector-environment.md): `AtariVectorEnv`, a multi-threaded C++ vector environment with built-in preprocessing
+- [Multi-agent Environments](https://ale.farama.org/multi-agent-environments.md): Multi-player Atari games (e.g., [Pong](https://ale.farama.org/multi-agent-environments/pong.md), [Boxing](https://ale.farama.org/multi-agent-environments/boxing.md))
+- [WebAssembly (WASM) Support](https://ale.farama.org/wasm.md): Running ALE in the browser
+- [FAQ](https://ale.farama.org/faq.md): Reading the number of lives, pixel values and extracting other game state
+- [Cite ALE](https://ale.farama.org/citing.md): Citations for the ALE papers
+
+## API
+
+- [Gymnasium Interface](https://ale.farama.org/gymnasium-interface.md): Creating ALE environments with `gymnasium.make`, rendering, continuous actions and the environment arguments
+- [Python Interface](https://ale.farama.org/python-interface.md): The native `ale_py.ALEInterface` for direct emulator control, and the bundled ROMs (`ale_py.roms`)
+- [C++ Interface](https://ale.farama.org/cpp-interface.md): The `ALEInterface` C++ class and building C++ agents
+- [Visualization](https://ale.farama.org/visualization.md): Screen display and audio with SDL
+
+## Optional
+
+- [Release notes](https://ale.farama.org/release_notes/index.md)
+- [Source code](https://github.com/Farama-Foundation/Arcade-Learning-Environment)
