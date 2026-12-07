@@ -49,7 +49,7 @@ pip install pettingzoo[atari]
 
 ## Usage
 
-To launch a [Space Invaders](https://pettingzoo.farama.org/environments/multi-agent-environments/space_invaders/) environment with agents taking random actions:
+To launch a [Space Invaders](https://pettingzoo.farama.org/environments/atari/space_invaders/) environment with agents taking random actions:
 ``` python
 from pettingzoo.atari import space_invaders_v2
 env = space_invaders_v2.env(render_mode="human")
