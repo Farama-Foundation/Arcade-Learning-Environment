@@ -7,3 +7,5 @@ celshast
 moviepy
 pygame
 gymnasium
+sphinx-sitemap>=2.6
+sphinx-markdown-builder>=0.6
