@@ -12,6 +12,8 @@ permissions:
 jobs:
   linkcheck:
     name: Sphinx linkcheck
+    # Skip the scheduled run in forks; manual dispatch still works anywhere
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'Farama-Foundation/Arcade-Learning-Environment'
     runs-on: ubuntu-latest
     env:
       SPHINX_GITHUB_CHANGELOG_TOKEN: ${{ secrets.GITHUB_TOKEN }}
