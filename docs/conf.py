@@ -108,7 +108,7 @@ html_favicon = "_static/img/favicon.svg"
 html_theme_options = {
     "light_logo": "img/ale.svg",
     "dark_logo": "img/ale-white.svg",
-    # "gtag": "TODO",
+    "gtag": "G-TZ0TRJWFEZ",
     "image": "img/ale-github.png",
     "versioning": True,
     "source_repository": "https://github.com/Farama-Foundation/Arcade-Learning-Environment/",
