@@ -7,15 +7,16 @@
     <meta property="og:title" content="Arcade Learning Environment Documentation" />
     <meta property="og:type" content="website" />
     <meta property="og:description" content="" />
-    <meta property="og:url" content="https://ale.farama.org/release_notes/index.html" /><meta property="og:image" content="https://ale.farama.org/_static/img/ale-github.png" /><meta name="twitter:card" content="summary_large_image"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex/" /><link rel="search" title="Search" href="../search/" /><link rel="prev" title="Visualization" href="../visualization/" />
-        <link rel="canonical" href="https://ale.farama.org/release_notes/index.html" />
+    <meta property="og:url" content="https://ale.farama.org/release_notes/" /><meta property="og:image" content="https://ale.farama.org/_static/img/ale-github.png" /><meta name="twitter:card" content="summary_large_image"><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.2 -->
+<link rel="alternate" type="text/markdown" href="index.md" /><link rel="index" title="Index" href="../genindex/" /><link rel="search" title="Search" href="../search/" /><link rel="prev" title="Visualization" href="../visualization/" />
+        <link rel="canonical" href="https://ale.farama.org/release_notes/" />
+
+    <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.3 -->
         <title>ALE Release Notes - Arcade Learning Environment Documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/celshast.css?v=c1bb3f29" />
-    <link rel="stylesheet" type="text/css" href="../_static/styles/celshast-extensions.css?v=88aa31df" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/celshast-extensions.css?v=229a3378" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d613db6b" />
     
     
@@ -442,26 +443,26 @@ Plus, as v0.12.0 was accidentally released outside ROMs installed within the whe
 <p><em>Released on 2026-05-29 - <a class="reference external" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/releases/tag/v0.12.0">GitHub</a> - <a class="reference external" href="https://pypi.org/project/ale-py/v0.12.0/">PyPI</a></em></p>
 <p>This release modernises ALE's build and binding infrastructure, broadens platform support (including running ALE in the browser via WebAssembly), extends the XLA vectoriser to GPUs, and continues to optimise the C++ <code>AtariVectorEnv</code>.</p>
 <h3>Bug Fixes and deprecations</h3>
-<p>For users using continuous actions, these have been fixed to accurately map both axes correctly, as previously moving down-left would incorrectly take the wrong action (see <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3529204488" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/638" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/638/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/638">#638</a> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/markub3327/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/markub3327">@markub3327</a> for more details).  Additionally, python 3.9 and macos x86_64 have been deprecated in favor of python 3.14 and macos arm64.</p>
+<p>For users using continuous actions, these have been fixed to accurately map both axes correctly, as previously moving down-left would incorrectly take the wrong action (see <a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/638">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/638</a> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/markub3327/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/markub3327">@markub3327</a> for more details).  Additionally, python 3.9 and macos x86_64 have been deprecated in favor of python 3.14 and macos arm64.</p>
 <h3>Build system, bindings and AtariVectorEnv</h3>
 <ul>
-<li><strong>Migrate to <code>scikit-build-core</code></strong> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3605016418" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/644" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/644/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/644">#644</a>). This replaces the large, hard-to-maintain <code>setup.py</code> with the modern <code>scikit-build-core</code> backend, simplifying configuration and making cross-compilation (and Windows builds) considerably easier.</li>
-<li><strong>Switch from pybind11 to nanobind</strong> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3605612322" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/646" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/646/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/646">#646</a>). nanobind is a more modern C++↔Python binding library that produces smaller wheels with lower memory footprint and overhead.</li>
-<li><strong>Add WebAssembly support</strong> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3723062736" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/655" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/655/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/655">#655</a>). ALE can now be compiled to WASM and distributed as an NPM package / standalone bundle, allowing demos to run directly in the browser without a Python install. An example website is included in <code>docs/wasm/example</code>.</li>
-<li><strong>Add XLA GPU support</strong> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3629054030" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/648" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/648/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/648">#648</a>). The XLA <code>VectorEnv</code> integration, previously CPU-only, now also runs on GPU for accelerated batched environment execution. Note: GPU XLA requires NumPy 2.X.</li>
-<li><strong>Minimise data copies in the vectoriser</strong> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3674686029" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/652" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/652/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/652">#652</a>). Reduces observation copies from three down to one (the theoretical minimum) by writing preprocessed observations directly into the output array and, on autoreset, only updating the sub-environments whose episode ended. Memory transfer was the largest bottleneck in the vectoriser. Note: we are still exploring how to optimise the vectoriser's throughput as significant further gains are believed possible.</li>
+<li><strong>Migrate to <code>scikit-build-core</code></strong> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/644">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/644</a>). This replaces the large, hard-to-maintain <code>setup.py</code> with the modern <code>scikit-build-core</code> backend, simplifying configuration and making cross-compilation (and Windows builds) considerably easier.</li>
+<li><strong>Switch from pybind11 to nanobind</strong> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/646">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/646</a>). nanobind is a more modern C++↔Python binding library that produces smaller wheels with lower memory footprint and overhead.</li>
+<li><strong>Add WebAssembly support</strong> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/655">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/655</a>). ALE can now be compiled to WASM and distributed as an NPM package / standalone bundle, allowing demos to run directly in the browser without a Python install. An example website is included in <code>docs/wasm/example</code>.</li>
+<li><strong>Add XLA GPU support</strong> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/648">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/648</a>). The XLA <code>VectorEnv</code> integration, previously CPU-only, now also runs on GPU for accelerated batched environment execution. Note: GPU XLA requires NumPy 2.X.</li>
+<li><strong>Minimise data copies in the vectoriser</strong> by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/652">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/652</a>). Reduces observation copies from three down to one (the theoretical minimum) by writing preprocessed observations directly into the output array and, on autoreset, only updating the sub-environments whose episode ended. Memory transfer was the largest bottleneck in the vectoriser. Note: we are still exploring how to optimise the vectoriser's throughput as significant further gains are believed possible.</li>
 </ul>
 <p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/compare/v0.11.2...v0.12.0"><tt>v0.11.2...v0.12.0</tt></a></p></section>
 <section id="release-v0-11-2">
 <h2>ALE v0.11.2<a class="headerlink" href="#release-v0-11-2" title="Link to this heading">¶</a></h2>
 <p><em>Released on 2025-07-12 - <a class="reference external" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/releases/tag/v0.11.2">GitHub</a> - <a class="reference external" href="https://pypi.org/project/ale-py/v0.11.2/">PyPI</a></em></p>
 <ul>
-<li>Fix audio and rendering for Windows and Linux by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/unexploredtest/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/unexploredtest">@unexploredtest</a> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3225072545" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/628" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/628/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/628">#628</a>)</li>
+<li>Fix audio and rendering for Windows and Linux by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/unexploredtest/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/unexploredtest">@unexploredtest</a> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/628">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/628</a>)</li>
 </ul>
 <h3>Optimise AtariVectorEnv</h3>
 <ul>
-<li>Optimising frame stack with contiguous memory by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3103897966" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/618" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/618/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/618">#618</a>)</li>
-<li>Optimise <code>StateBufferQueue</code> to use Semaphore not mutexes by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3104061833" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/619" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/619/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/619">#619</a>)</li>
+<li>Optimising frame stack with contiguous memory by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/618">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/618</a>)</li>
+<li>Optimise <code>StateBufferQueue</code> to use Semaphore not mutexes by <a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/pseudo-rnd-thoughts/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/pseudo-rnd-thoughts">@pseudo-rnd-thoughts</a> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/619">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/619</a>)</li>
 </ul>
 <p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/compare/v0.11.1...v0.11.2"><tt>v0.11.1...v0.11.2</tt></a></p></section>
 <section id="release-v0-11-1">
@@ -472,31 +473,31 @@ This release fills out the implementation with many, many bug fixes and adds a c
 <p>See the documentation for using the vector environment and parameters - <a href="https://ale.farama.org/vector-environment/" rel="nofollow">https://ale.farama.org/vector-environment/</a></p>
 <h2>Bug fixes for <code>AtariVectorEnv</code></h2>
 <ul>
-<li>Vector environment wouldn't seed correctly if equal to 0 (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3043969672" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/603" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/603/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/603">#603</a>)</li>
-<li>Fix the vector continuous action implementations (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3072832319" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/607" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/607/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/607">#607</a>)</li>
-<li>Terminate an episode if episodic_life is enabled (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3088531377" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/611" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/611/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/611">#611</a>)</li>
-<li>Correctly end frame skips (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3088959905" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/613" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/613/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/613">#613</a>)</li>
-<li>For async mode ensure that only the batch size number of results are returned (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3088535621" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/612" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/612/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/612">#612</a>)</li>
+<li>Vector environment wouldn't seed correctly if equal to 0 (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/603">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/603</a>)</li>
+<li>Fix the vector continuous action implementations (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/607">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/607</a>)</li>
+<li>Terminate an episode if episodic_life is enabled (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/611">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/611</a>)</li>
+<li>Correctly end frame skips (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/613">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/613</a>)</li>
+<li>For async mode ensure that only the batch size number of results are returned (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/612">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/612</a>)</li>
 </ul>
 <h2>Features added to <code>AtariVectorEnv</code></h2>
 <ul>
-<li>Add RGB obs support (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3072129008" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/606" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/606/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/606">#606</a>)</li>
-<li>Parametrize testing for each ROMs (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3095273478" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/615" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/615/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/615">#615</a>)</li>
-<li>Add same-step autoreset mode (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3092151330" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/614" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/614/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/614">#614</a>)</li>
-<li>Add XLA support - experimental feature (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3044017444" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/604" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/604/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/604">#604</a>)</li>
+<li>Add RGB obs support (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/606">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/606</a>)</li>
+<li>Parametrize testing for each ROMs (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/615">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/615</a>)</li>
+<li>Add same-step autoreset mode (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/614">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/614</a>)</li>
+<li>Add XLA support - experimental feature (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/604">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/604</a>)</li>
 </ul>
 <h2>Other changes</h2>
 <ul>
-<li>Remove environment IDs for <code>Deterministic</code> and <code>RAM</code> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2533530158" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/561" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/561/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/561">#561</a>)</li>
-<li>Change <code>get_keys_to_action</code> from <code>dict[ale_py.Action, tuple[int, ...]</code> to <code>dict[str, tuple[int, ...]]</code> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3073025613" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/608" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/608/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/608">#608</a>)</li>
-<li>Add Linux ARM64 wheels (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="3078226567" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/609" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/609/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/609">#609</a>)</li>
+<li>Remove environment IDs for <code>Deterministic</code> and <code>RAM</code> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/561">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/561</a>)</li>
+<li>Change <code>get_keys_to_action</code> from <code>dict[ale_py.Action, tuple[int, ...]</code> to <code>dict[str, tuple[int, ...]]</code> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/608">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/608</a>)</li>
+<li>Add Linux ARM64 wheels (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/609">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/609</a>)</li>
 </ul>
 <p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/compare/v0.11.0...v0.11.1"><tt>v0.11.0...v0.11.1</tt></a></p></section>
 <section id="release-v0-11-0">
 <h2>ALE v0.11.0<a class="headerlink" href="#release-v0-11-0" title="Link to this heading">¶</a></h2>
 <p><em>Released on 2025-04-26 - <a class="reference external" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/releases/tag/v0.11.0">GitHub</a> - <a class="reference external" href="https://pypi.org/project/ale-py/v0.11.0/">PyPI</a></em></p>
 <p>This release adds (an experiment) built-in vectorisation environment, available through <code>gymnasium.make_vec("ALE/{game_name}-v5", num_envs)</code> or <code>ale_py.AtariVectorEnv("{rom_name}", num_envs)</code>.</p>
-<div class="highlight highlight-source-python notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="import gymnasium as gym
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="import gymnasium as gym
 import ale_py
 
 gym.register_envs(ale_py)
@@ -508,19 +509,20 @@ for i in range(100):
   actions = envs.action_space.sample()
   observations, rewards, terminations, truncations, infos = envs.step(actions)
 
-envs.close()"><pre><span class="pl-k">import</span> <span class="pl-s1">gymnasium</span> <span class="pl-k">as</span> <span class="pl-s1">gym</span>
-<span class="pl-k">import</span> <span class="pl-s1">ale_py</span>
+envs.close()"><pre lang="python" class="notranslate"><code>import gymnasium as gym
+import ale_py
 
-<span class="pl-s1">gym</span>.<span class="pl-c1">register_envs</span>(<span class="pl-s1">ale_py</span>)
+gym.register_envs(ale_py)
 
-<span class="pl-s1">envs</span> <span class="pl-c1">=</span> <span class="pl-s1">gym</span>.<span class="pl-c1">make_vec</span>(<span class="pl-s">"ALE/Pong-v5"</span>)
-<span class="pl-s1">observations</span>, <span class="pl-s1">infos</span> <span class="pl-c1">=</span> <span class="pl-s1">envs</span>.<span class="pl-c1">reset</span>()
+envs = gym.make_vec("ALE/Pong-v5")
+observations, infos = envs.reset()
 
-<span class="pl-k">for</span> <span class="pl-s1">i</span> <span class="pl-c1">in</span> <span class="pl-en">range</span>(<span class="pl-c1">100</span>):
-  <span class="pl-s1">actions</span> <span class="pl-c1">=</span> <span class="pl-s1">envs</span>.<span class="pl-c1">action_space</span>.<span class="pl-c1">sample</span>()
-  <span class="pl-s1">observations</span>, <span class="pl-s1">rewards</span>, <span class="pl-s1">terminations</span>, <span class="pl-s1">truncations</span>, <span class="pl-s1">infos</span> <span class="pl-c1">=</span> <span class="pl-s1">envs</span>.<span class="pl-c1">step</span>(<span class="pl-s1">actions</span>)
+for i in range(100):
+  actions = envs.action_space.sample()
+  observations, rewards, terminations, truncations, infos = envs.step(actions)
 
-<span class="pl-s1">envs</span>.<span class="pl-c1">close</span>()</pre></div>
+envs.close()
+</code></pre></div>
 <p>Vectorisation is a crucial feature of RL to help increase the sample rate of environments through sampling multiple sub-environments at the same time.<br>
 <a href="https://gymnasium.farama.org/api/vector/" rel="nofollow">Gymnasium</a> provides a generalised vectorisation capability, however, is relatively slow due its python implementation.<br>
 For faster implementations, <a href="https://github.com/sail-sg/envpool">EnvPool</a> provide C++ vectorisation that significantly increase the sample speed but it no longer maintained.<br>
@@ -532,7 +534,7 @@ Inspired by the <code>EnvPool</code> implementation, we've implemented an asynch
 <h2>ALE v0.10.2<a class="headerlink" href="#release-v0-10-2" title="Link to this heading">¶</a></h2>
 <p><em>Released on 2025-02-14 - <a class="reference external" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/releases/tag/v0.10.2">GitHub</a> - <a class="reference external" href="https://pypi.org/project/ale-py/v0.10.2/">PyPI</a></em></p>
 <h3>Fixed performance regression for CPP users</h3>
-<p>A single-argument <code>act</code> function was missing, causing the <code>paddle_strength</code> introduced in v0.10.0 to default to zero rather than one. As Gymnasium passed this variable to act, this was only an issue for users directly interacting with <code>ale_interface</code>.  For more details, see <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2852021617" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/595" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/595/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/595">#595</a>.</p></section>
+<p>A single-argument <code>act</code> function was missing, causing the <code>paddle_strength</code> introduced in v0.10.0 to default to zero rather than one. As Gymnasium passed this variable to act, this was only an issue for users directly interacting with <code>ale_interface</code>.  For more details, see <a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/595">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/595</a>.</p></section>
 <section id="release-v0-10-1">
 <h2>ALE v0.10.1<a class="headerlink" href="#release-v0-10-1" title="Link to this heading">¶</a></h2>
 <p><em>Released on 2024-09-28 - <a class="reference external" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/releases/tag/v0.10.1">GitHub</a> - <a class="reference external" href="https://pypi.org/project/ale-py/v0.10.1/">PyPI</a></em></p>
@@ -553,19 +555,23 @@ Inspired by the <code>EnvPool</code> implementation, we've implemented an asynch
 <p>However, for games using paddles, this loses the ability to specify non-max values for moving left or right. Therefore, this release adds to both the Python and C++ interfaces the ability to use continuous actions (FYI, this only impacts environments with paddles, otherwise they can't make use of this change).</p>
 <h3>C++ interface changes</h3>
 <p><em>Old Discrete ALE interface</em></p>
-<div class="highlight highlight-source-c++ notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="reward_t ALEInterface::act(Action action)"><pre><span class="pl-c1">reward_t</span> <span class="pl-en">ALEInterface::act</span>(Action action)</pre></div>
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="reward_t ALEInterface::act(Action action)"><pre lang="cpp" class="notranslate"><code>reward_t ALEInterface::act(Action action)
+</code></pre></div>
 <p><em>New Mixed Discrete-Continuous ALE interface</em></p>
-<div class="highlight highlight-source-c++ notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="reward_t ALEInterface::act(Action action, float paddle_strength = 1.0)"><pre><span class="pl-c1">reward_t</span> <span class="pl-en">ALEInterface::act</span>(Action action, <span class="pl-k">float</span> paddle_strength = <span class="pl-c1">1.0</span>)</pre></div>
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="reward_t ALEInterface::act(Action action, float paddle_strength = 1.0)"><pre lang="cpp" class="notranslate"><code>reward_t ALEInterface::act(Action action, float paddle_strength = 1.0)
+</code></pre></div>
 <p>Games where the paddle is not used simply have the <code>paddle_strength</code> parameter ignored.<br>
 This mirrors the real-world scenario where you have a paddle connected, but the game doesn't react to it when the paddle is turned.<br>
 This maintains backwards compatibility.</p>
 <h3>Python interface changes</h3>
 <p><em>Old Discrete ALE Python Interface</em></p>
-<div class="highlight highlight-source-python notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="ale.act(action: int)"><pre><span class="pl-s1">ale</span>.<span class="pl-c1">act</span>(<span class="pl-s1">action</span>: <span class="pl-s1">int</span>)</pre></div>
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="ale.act(action: int)"><pre lang="py" class="notranslate"><code>ale.act(action: int)
+</code></pre></div>
 <p><em>New Mixed Discrete-Continuous ALE Python Interface</em></p>
-<div class="highlight highlight-source-python notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="ale.act(action: int, strength: float = 1.0)"><pre><span class="pl-s1">ale</span>.<span class="pl-c1">act</span>(<span class="pl-s1">action</span>: <span class="pl-s1">int</span>, <span class="pl-s1">strength</span>: <span class="pl-s1">float</span> <span class="pl-c1">=</span> <span class="pl-c1">1.0</span>)</pre></div>
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="ale.act(action: int, strength: float = 1.0)"><pre lang="py" class="notranslate"><code>ale.act(action: int, strength: float = 1.0)
+</code></pre></div>
 <p>The continuous action space is implemented at the Python level within the Gymnasium environment.</p>
-<div class="highlight highlight-source-python notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="if continuous:
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="if continuous:
     # action is expected to be a [2,] array of floats
     x, y = action[0] * np.cos(action[1]), action[0] * np.sin(action[1])
     action_idx = self.map_action_idx(
@@ -579,33 +585,34 @@ This maintains backwards compatibility.</p>
         ),
         fire=(action[-1] &gt; self.continuous_action_threshold),
     )
-    ale.act(action_idx, action[1])"><pre><span class="pl-k">if</span> <span class="pl-s1">continuous</span>:
-    <span class="pl-c"># action is expected to be a [2,] array of floats</span>
-    <span class="pl-s1">x</span>, <span class="pl-s1">y</span> <span class="pl-c1">=</span> <span class="pl-s1">action</span>[<span class="pl-c1">0</span>] <span class="pl-c1">*</span> <span class="pl-s1">np</span>.<span class="pl-c1">cos</span>(<span class="pl-s1">action</span>[<span class="pl-c1">1</span>]), <span class="pl-s1">action</span>[<span class="pl-c1">0</span>] <span class="pl-c1">*</span> <span class="pl-s1">np</span>.<span class="pl-c1">sin</span>(<span class="pl-s1">action</span>[<span class="pl-c1">1</span>])
-    <span class="pl-s1">action_idx</span> <span class="pl-c1">=</span> <span class="pl-s1">self</span>.<span class="pl-c1">map_action_idx</span>(
-        <span class="pl-s1">left_center_right</span><span class="pl-c1">=</span>(
-            <span class="pl-c1">-</span><span class="pl-en">int</span>(<span class="pl-s1">x</span> <span class="pl-c1">&lt;</span> <span class="pl-s1">self</span>.<span class="pl-c1">continuous_action_threshold</span>)
-            <span class="pl-c1">+</span> <span class="pl-en">int</span>(<span class="pl-s1">x</span> <span class="pl-c1">&gt;</span> <span class="pl-s1">self</span>.<span class="pl-c1">continuous_action_threshold</span>)
+    ale.act(action_idx, action[1])"><pre lang="py" class="notranslate"><code>if continuous:
+    # action is expected to be a [2,] array of floats
+    x, y = action[0] * np.cos(action[1]), action[0] * np.sin(action[1])
+    action_idx = self.map_action_idx(
+        left_center_right=(
+            -int(x &lt; self.continuous_action_threshold)
+            + int(x &gt; self.continuous_action_threshold)
         ),
-        <span class="pl-s1">down_center_up</span><span class="pl-c1">=</span>(
-            <span class="pl-c1">-</span><span class="pl-en">int</span>(<span class="pl-s1">y</span> <span class="pl-c1">&lt;</span> <span class="pl-s1">self</span>.<span class="pl-c1">continuous_action_threshold</span>)
-            <span class="pl-c1">+</span> <span class="pl-en">int</span>(<span class="pl-s1">y</span> <span class="pl-c1">&gt;</span> <span class="pl-s1">self</span>.<span class="pl-c1">continuous_action_threshold</span>)
+        down_center_up=(
+            -int(y &lt; self.continuous_action_threshold)
+            + int(y &gt; self.continuous_action_threshold)
         ),
-        <span class="pl-s1">fire</span><span class="pl-c1">=</span>(<span class="pl-s1">action</span>[<span class="pl-c1">-</span><span class="pl-c1">1</span>] <span class="pl-c1">&gt;</span> <span class="pl-s1">self</span>.<span class="pl-c1">continuous_action_threshold</span>),
+        fire=(action[-1] &gt; self.continuous_action_threshold),
     )
-    <span class="pl-s1">ale</span>.<span class="pl-c1">act</span>(<span class="pl-s1">action_idx</span>, <span class="pl-s1">action</span>[<span class="pl-c1">1</span>])</pre></div>
+    ale.act(action_idx, action[1])
+</code></pre></div>
 <p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/compare/v0.9.1...v0.10.0"><tt>v0.9.1...v0.10.0</tt></a></p></section>
 <section id="release-v0-9-1">
 <h2>ALE v0.9.1<a class="headerlink" href="#release-v0-9-1" title="Link to this heading">¶</a></h2>
 <p><em>Released on 2024-08-01 - <a class="reference external" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/releases/tag/v0.9.1">GitHub</a> - <a class="reference external" href="https://pypi.org/project/ale-py/v0.9.1/">PyPI</a></em></p>
-<p>This release adds support for NumPy 2.0 by updating the PyBind 11 version to 2.13.1 used to compile the wheels, see <a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2375405689" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/535" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/535/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/535">#535</a> for the changes.</p>
+<p>This release adds support for NumPy 2.0 by updating the PyBind 11 version to 2.13.1 used to compile the wheels, see <a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/535">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/535</a> for the changes.</p>
 <p>We have added support for users to use their own PyBind version if already installed when compiling</p>
 <p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/compare/v0.9.0...v0.9.1"><tt>v0.9.0...v0.9.1</tt></a></p></section>
 <section id="release-v0-9-0">
 <h2>ALE v0.9.0<a class="headerlink" href="#release-v0-9-0" title="Link to this heading">¶</a></h2>
 <p><em>Released on 2024-05-20 - <a class="reference external" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/releases/tag/v0.9.0">GitHub</a> - <a class="reference external" href="https://pypi.org/project/ale-py/v0.9.0/">PyPI</a></em></p>
 <p>Previously, ALE implemented only a <a href="https://github.com/openai/gym">Gym</a> based environment, however, as Gym is no longer maintained (the last commit was 18 months ago). We have updated <code>ale-py</code> to use <a href="https://github.com/farama-Foundation/gymnasium">Gymnasium</a> <code>&gt;= 1.0.0a1</code> (a maintained fork of Gym) as the sole backend environment implementation. For more information on Gymnasium’s API, see their <a href="https://gymnasium.farama.org/main/introduction/basic_usage/" rel="nofollow">introduction page</a>.</p>
-<div class="highlight highlight-source-python notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="import gymnasium as gym
+<div class="snippet-clipboard-content notranslate position-relative overflow-auto" data-snippet-clipboard-copy-content="import gymnasium as gym
 import ale_py
 
 gym.register_envs(ale_py)  # unnecessary but prevents IDEs from complaining
@@ -618,32 +625,33 @@ while not episode_over:
 	action = policy(obs)  # replace with actual policy
 	obs, reward, terminated, truncated, info = env.step(action)
 	episode_over = terminated or truncated
-env.close()"><pre><span class="pl-k">import</span> <span class="pl-s1">gymnasium</span> <span class="pl-k">as</span> <span class="pl-s1">gym</span>
-<span class="pl-k">import</span> <span class="pl-s1">ale_py</span>
+env.close()"><pre lang="python" class="notranslate"><code>import gymnasium as gym
+import ale_py
 
-<span class="pl-s1">gym</span>.<span class="pl-c1">register_envs</span>(<span class="pl-s1">ale_py</span>)  <span class="pl-c"># unnecessary but prevents IDEs from complaining</span>
+gym.register_envs(ale_py)  # unnecessary but prevents IDEs from complaining
 
-<span class="pl-s1">env</span> <span class="pl-c1">=</span> <span class="pl-s1">gym</span>.<span class="pl-c1">make</span>(<span class="pl-s">"ALE/Pong-v5"</span>, <span class="pl-s1">render_mode</span><span class="pl-c1">=</span><span class="pl-s">"human"</span>)
+env = gym.make("ALE/Pong-v5", render_mode="human")
 
-<span class="pl-s1">obs</span>, <span class="pl-s1">info</span> <span class="pl-c1">=</span> <span class="pl-s1">env</span>.<span class="pl-c1">reset</span>()
-<span class="pl-s1">episode_over</span> <span class="pl-c1">=</span> <span class="pl-c1">False</span>
-<span class="pl-k">while</span> <span class="pl-c1">not</span> <span class="pl-s1">episode_over</span>:
-	<span class="pl-s1">action</span> <span class="pl-c1">=</span> <span class="pl-en">policy</span>(<span class="pl-s1">obs</span>)  <span class="pl-c"># replace with actual policy</span>
-	<span class="pl-s1">obs</span>, <span class="pl-s1">reward</span>, <span class="pl-s1">terminated</span>, <span class="pl-s1">truncated</span>, <span class="pl-s1">info</span> <span class="pl-c1">=</span> <span class="pl-s1">env</span>.<span class="pl-c1">step</span>(<span class="pl-s1">action</span>)
-	<span class="pl-s1">episode_over</span> <span class="pl-c1">=</span> <span class="pl-s1">terminated</span> <span class="pl-c1">or</span> <span class="pl-s1">truncated</span>
-<span class="pl-s1">env</span>.<span class="pl-c1">close</span>()</pre></div>
+obs, info = env.reset()
+episode_over = False
+while not episode_over:
+	action = policy(obs)  # replace with actual policy
+	obs, reward, terminated, truncated, info = env.step(action)
+	episode_over = terminated or truncated
+env.close()
+</code></pre></div>
 <p>An important change in this update is that the Atari ROMs are packaged within the PyPI installation such that users no longer require <code>pip install "gym[accept-rom-license]"</code> (AutoROM) or <code>ale-import-roms</code> for downloading or loading ROMs. This should significantly simplify installing Atari for users. For users who wish to load ROMs from an alternative folder, use the <code>ALE_ROM_DIR</code> system environment variable to specify a folder directory.</p>
 <p>Importantly, Gymnasium 1.0.0 removes a registration plugin system that ale-py utilises where atari environments would be registered behind the scenes. As a result, projects will need to import <code>ale_py</code>, to register all the atari environments, before an atari environment can be created with <code>gymnasium.make</code>. We understand this will cause annoyance to some users, however, the previous method brought significant complexity behind the scenes that the development team believed caused more issues than help.</p>
 <h2>Other changes</h2>
 <ul>
 <li>Added Python 3.12 support.</li>
-<li>Replace interactive exit by <code>sys.exit</code> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1905693443" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/498" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/498/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/498">#498</a>)</li>
-<li>Fix C++ documentation example links(<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1974600159" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/501" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/501/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/501">#501</a>)</li>
-<li>Add support for gcc 13 (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="2082149864" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/503" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/503/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/503">#503</a>)</li>
-<li>Unpin cmake dependency and remove wheel from build system (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1836220121" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/493" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/493/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/493">#493</a>)</li>
-<li>Add missing imports for cstdint (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1697944093" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/486" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/486/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/486">#486</a>)</li>
-<li>Allow installing without git (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1827627164" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/492" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/492/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/492">#492</a>)</li>
-<li>Update to require <code>importlib-resources</code> for &lt; 3.9  (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1827604588" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/491" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/491/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/491">#491</a>)</li>
+<li>Replace interactive exit by <code>sys.exit</code> (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/498">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/498</a>)</li>
+<li>Fix C++ documentation example links(<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/501">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/501</a>)</li>
+<li>Add support for gcc 13 (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/503">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/503</a>)</li>
+<li>Unpin cmake dependency and remove wheel from build system (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/493">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/493</a>)</li>
+<li>Add missing imports for cstdint (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/486">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/486</a>)</li>
+<li>Allow installing without git (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/492">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/492</a>)</li>
+<li>Update to require <code>importlib-resources</code> for &lt; 3.9  (<a href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/491">https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/491</a>)</li>
 </ul>
 <p><strong>Full Changelog</strong>: <a class="commit-link" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/compare/v0.8.1...v0.9.0"><tt>v0.8.1...v0.9.0</tt></a></p></section>
 <section id="release-v0-8-1">
@@ -674,7 +682,7 @@ simply run <code>ale-import-roms</code> which will automatically correct this fo
 <li>Added proper Gym truncation on max episode frames. This no longer relies on the <code>TimeLimit</code> wrapper with the new truncation API in Gym v26.</li>
 <li>Added a setting for truncating on loss-of-life.</li>
 <li>Added a setting for clamping rewards.</li>
-<li>Added <code>const</code> keywords to attributes in <code>ale::ALEInterface</code> (<a class="issue-link js-issue-link" data-error-text="Failed to load title" data-id="1235338541" data-permission-text="Title is private" data-url="https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues/457" data-hovercard-type="pull_request" data-hovercard-url="/Farama-Foundation/Arcade-Learning-Environment/pull/457/hovercard" href="https://github.com/Farama-Foundation/Arcade-Learning-Environment/pull/457">#457</a>) (<a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/AlessioZanga/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/AlessioZanga">@AlessioZanga</a>).</li>
+<li>Added <code>const</code> keywords to attributes in <code>ale::ALEInterface</code> (#457) (<a class="user-mention notranslate" data-hovercard-type="user" data-hovercard-url="/users/AlessioZanga/hovercard" data-octo-click="hovercard-link-click" data-octo-dimensions="link_type:self" href="https://github.com/AlessioZanga">@AlessioZanga</a>).</li>
 <li>Added explicit exports via <code>__all__</code> in ale-py so linting tools can better detect exports.</li>
 <li>Added builds for Python 3.11.</li>
 </ul>
@@ -1042,7 +1050,7 @@ simply run <code>ale-import-roms</code> which will automatically correct this fo
     <script src="../_static/documentation_options.js?v=0409909a"></script>
     <script src="../_static/doctools.js?v=9a2dae69"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-    <script src="../_static/scripts/celshast.js?v=704c8ef9"></script>
+    <script src="../_static/scripts/celshast.js?v=87571037"></script>
     
     <script defer src="https://farama.org/assets/docs/shared.js"></script>
 
