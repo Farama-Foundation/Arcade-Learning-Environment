@@ -83,6 +83,8 @@ int main(int argc, char** argv) {
 }
 ```
 
+Games with two- or four-player modes are played with the multiplayer overloads: `getAvailableModes(num_players)` lists a player count's modes, `numPlayersActive()` gives the number of players in the current mode, `act(std::vector<Action> actions)` (optionally with a `std::vector<float>` of paddle strengths) takes one action per player and returns one reward per player, and `allLives()` replaces `lives()`. See [multi-agent environments](multi-agent-environments.md#ale-multiplayer-interface) for details.
+
 To compile the example, save it as `random_agent.cpp` next to the following `CMakeLists.txt`, which uses `find_package(ale)` to link against the installed CMake target `ale::ale-lib` (see [installation](getting-started.md#c-interface)):
 
 ```cmake

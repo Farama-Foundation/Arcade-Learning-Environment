@@ -57,11 +57,34 @@ void OthelloSettings::step(const System& system) {
   // their final colour for scoring. We detect this when the turn indicator
   // is 0, signalling no more player input.
   m_terminal = m_no_input > 50;
+
+  // othello is zero-sum between the players
+  m_reward_p2 = -m_reward;
+
+  if (two_player_mode) {
+    if (m_reward != 0) {
+      // the reward is non-zero every time there is a turn change
+      turn_same_count = 0;
+    }
+    turn_same_count += 1;
+    // time out the current player's move to disallow stalling
+    if (max_turn_time > 0 && turn_same_count >= max_turn_time) {
+      unsigned char active_player = readRam(&system, 0xc0);
+      if (active_player == 0xff) {
+        m_reward = -1;
+      } else {
+        m_reward_p2 = -1;
+      }
+      turn_same_count = 0;
+    }
+  }
 }
 
 bool OthelloSettings::isTerminal() const { return m_terminal; }
 
 reward_t OthelloSettings::getReward() const { return m_reward; }
+
+reward_t OthelloSettings::getRewardP2() const { return m_reward_p2; }
 
 bool OthelloSettings::isMinimal(const Action& a) const {
   switch (a) {
@@ -86,9 +109,11 @@ bool OthelloSettings::isMinimal(const Action& a) const {
 
 void OthelloSettings::reset() {
   m_reward = 0;
+  m_reward_p2 = 0;
   m_score = 0;
   m_terminal = false;
   m_no_input = 0;
+  turn_same_count = 0;
 }
 
 void OthelloSettings::saveState(Serializer& ser) {
@@ -103,6 +128,26 @@ void OthelloSettings::loadState(Deserializer& ser) {
   m_score = ser.getInt();
   m_terminal = ser.getBool();
   m_no_input = ser.getInt();
+}
+
+// Multiplayer-only state, serialized only in multiplayer states so that
+// single-player states keep the historic format (see RomSettings).
+void OthelloSettings::saveMultiplayerState(Serializer& ser) {
+  ser.putInt(m_reward_p2);
+  ser.putInt(turn_same_count);
+  ser.putBool(two_player_mode);
+}
+
+void OthelloSettings::loadMultiplayerState(Deserializer& ser) {
+  m_reward_p2 = ser.getInt();
+  turn_same_count = ser.getInt();
+  two_player_mode = ser.getBool();
+}
+
+void OthelloSettings::resetMultiplayerState() {
+  m_reward_p2 = 0;
+  turn_same_count = 0;
+  two_player_mode = false;
 }
 
 // According to https://atariage.com/manual_html_page.php?SoftwareLabelID=931
@@ -120,15 +165,26 @@ ModeVect OthelloSettings::getAvailableModes() {
   return {0, 1, 2};
 }
 
+// Mode 4 is the two-player game. It keeps Multi-Agent-ALE's numbering, the
+// variant value in RAM 0xde, whereas the single-player modes 0-2 are ALE's
+// historic numbering (variant - 1).
+ModeVect OthelloSettings::get2PlayerModes() {
+  return {4};
+}
+
 void OthelloSettings::setMode(
     game_mode_t m, System& system,
     std::unique_ptr<StellaEnvironmentWrapper> environment) {
-  if (m < 3) {
+  if (m < 3 || m == 4) {
+    two_player_mode = (m == 4);
+    // The single-player modes are numbered variant - 1, the two-player mode
+    // by the variant itself.
+    unsigned char target = two_player_mode ? 3 : m;
     // Read the mode we are currently in.
     unsigned char mode = readRam(&system, 0xde) - 1;
 
     // Press select until the correct mode is reached.
-    while (mode != m) {
+    while (mode != target) {
       environment->pressSelect(2);
       mode = readRam(&system, 0xde) - 1;
     }
@@ -137,6 +193,15 @@ void OthelloSettings::setMode(
     environment->softReset();
   } else {
     throw std::runtime_error("This game mode is not supported.");
+  }
+}
+
+void OthelloSettings::modifyEnvironmentSettings(Settings& settings) {
+  max_turn_time = settings.getInt("max_turn_time");
+  if (max_turn_time == -1) {
+    // times out a stalled move after 10 seconds by default
+    const int DEFAULT_STALL_LIMIT = 60 * 10;
+    max_turn_time = DEFAULT_STALL_LIMIT;
   }
 }
 
