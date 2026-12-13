@@ -171,6 +171,8 @@ bool CartridgeCV::load(Deserializer& in)
 
     // Input RAM
     uint32_t limit = (uint32_t) in.getInt();
+    if(limit != 1024)
+      return false;
     for(uint32_t addr = 0; addr < limit; ++addr)
       myRAM[addr] = (uint8_t) in.getInt();
   }

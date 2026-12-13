@@ -508,27 +508,43 @@ bool CartridgeAR::load(Deserializer& in)
 
     // Indicates the offest within the image for the corresponding bank
     limit = (uint32_t) in.getInt();
+    if(limit != 2)
+      return false;
     for(i = 0; i < limit; ++i)
-      myImageOffset[i] = (uint32_t) in.getInt();
+    {
+      // Each offset selects one of the four 2K slices of myImage
+      uint32_t offset = (uint32_t) in.getInt();
+      if(offset % 2048 != 0 || offset > 3 * 2048)
+        return false;
+      myImageOffset[i] = offset;
+    }
 
     // The 6K of RAM and 2K of ROM contained in the Supercharger
     limit = (uint32_t) in.getInt();
+    if(limit != 8192)
+      return false;
     for(i = 0; i < limit; ++i)
       myImage[i] = (uint8_t) in.getInt();
 
     // The 256 byte header for the current 8448 byte load
     limit = (uint32_t) in.getInt();
+    if(limit != 256)
+      return false;
     for(i = 0; i < limit; ++i)
       myHeader[i] = (uint8_t) in.getInt();
 
     // All of the 8448 byte loads associated with the game
     // Note that the size of this array is myNumberOfLoadImages * 8448
     limit = (uint32_t) in.getInt();
+    if(limit != (uint32_t) myNumberOfLoadImages * 8448)
+      return false;
     for(i = 0; i < limit; ++i)
       myLoadImages[i] = (uint8_t) in.getInt();
 
-    // Indicates how many 8448 loads there are
-    myNumberOfLoadImages = (uint8_t) in.getInt();
+    // Indicates how many 8448 loads there are; this is fixed by the ROM
+    // that sized myLoadImages, so a state for a different count is invalid
+    if((uint8_t) in.getInt() != myNumberOfLoadImages)
+      return false;
 
     // Indicates if the RAM is write enabled
     myWriteEnabled = in.getBool();

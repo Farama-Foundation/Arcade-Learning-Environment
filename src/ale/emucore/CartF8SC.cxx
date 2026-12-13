@@ -202,6 +202,8 @@ bool CartridgeF8SC::load(Deserializer& in)
     myCurrentBank = (uint16_t) in.getInt();
 
     uint32_t limit = (uint32_t) in.getInt();
+    if(limit != 128)
+      return false;
     for(uint32_t i = 0; i < limit; ++i)
       myRAM[i] = (uint8_t) in.getInt();
   }
