@@ -155,7 +155,7 @@ class AtariVectorEnv(VectorEnv):
         self.batch_size = num_envs if batch_size == 0 else batch_size
         self.num_envs = num_envs
         self.autoreset_mode = AutoresetMode(autoreset_mode)
-        self.metadata["autoreset_mode"] = self.autoreset_mode
+        self.metadata = {**self.metadata, "autoreset_mode": self.autoreset_mode}
 
         self.observation_space = gymnasium.vector.utils.batch_space(
             self.single_observation_space, self.batch_size
