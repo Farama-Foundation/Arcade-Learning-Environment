@@ -1,5 +1,7 @@
 """Test equivalence between Gymnasium and Vector environments."""
 
+from contextlib import closing
+
 import ale_py
 import gymnasium as gym
 import numpy as np
@@ -40,6 +42,18 @@ def obs_equivalence(obs_1, obs_2, t, **log_kwargs):
             f"rollout obs diff - max diff={np.max(diff)}, min diff={np.min(diff)}, non-zero count={count}, params={log_kwargs}"
         )
     return True
+
+
+def test_autoreset_metadata_is_local_to_each_vector_env():
+    """Creating a second vector environment preserves the first one's mode."""
+    next_step = gym.vector.AutoresetMode.NEXT_STEP
+    same_step = gym.vector.AutoresetMode.SAME_STEP
+    with (
+        closing(gym.make_vec("ALE/Breakout-v5", 1, autoreset_mode=next_step)) as first,
+        closing(gym.make_vec("ALE/Breakout-v5", 1, autoreset_mode=same_step)) as second,
+    ):
+        assert first.metadata["autoreset_mode"] == next_step
+        assert second.metadata["autoreset_mode"] == same_step
 
 
 def assert_gym_ale_rollout_equivalence(
