@@ -43,6 +43,11 @@ bool PongSettings::isTerminal() const { return m_terminal; };
 
 /* get the most recently observed reward */
 reward_t PongSettings::getReward() const { return m_reward; }
+reward_t PongSettings::getRewardP2() const { return -m_reward; }
+//P3 is on same team as P1, P2-P4
+reward_t PongSettings::getRewardP3() const { return m_reward; };
+reward_t PongSettings::getRewardP4() const { return -m_reward; };
+
 
 /* is an action part of the minimal set? */
 bool PongSettings::isMinimal(const Action& a) const {
@@ -81,12 +86,33 @@ void PongSettings::loadState(Deserializer& ser) {
 }
 
 // returns a list of mode that the game can be played in
+// The single-player modes {0, 1} are ALE's historic numbering: the 0-indexed
+// game variant in RAM 0x96. The two- and four-player modes keep
+// Multi-Agent-ALE's numbering (the 1-indexed variant of the manual, so the RAM
+// value is mode - 1); the two ranges cannot collide as ALE never offered mode 2.
 ModeVect PongSettings::getAvailableModes() {
-  ModeVect modes(getNumModes());
-  for (unsigned int i = 0; i < modes.size(); i++) {
-    modes[i] = i;
-  }
-  return modes;
+  return {0, 1};
+}
+ModeVect PongSettings::get2PlayerModes() {
+  return {3, 4,
+          9, 10,
+          13, 14,
+          19, 20,
+          23, 24, 25, 26, 27, 28,
+          35, 36,
+          39, 40,
+          43, 44, 45, 46};
+}
+ModeVect PongSettings::get4PlayerModes() {
+  return {5, 6, 7, 8,
+          11, 12,
+          15, 16, 17, 18,
+          21, 22,
+          29, 30, 31, 32,
+          33, 34,
+          37, 38,
+          41, 42,
+          47, 48, 49, 50};
 }
 
 // set the mode of the game
@@ -94,19 +120,13 @@ ModeVect PongSettings::getAvailableModes() {
 void PongSettings::setMode(
     game_mode_t m, System& system,
     std::unique_ptr<StellaEnvironmentWrapper> environment) {
-  if (m < getNumModes()) {
-    // read the mode we are currently in
-    unsigned char mode = readRam(&system, 0x96);
-    // press select until the correct mode is reached
-    while (mode != m) {
-      environment->pressSelect(2);
-      mode = readRam(&system, 0x96);
-    }
-    //reset the environment to apply changes.
-    environment->softReset();
-  } else {
-    throw std::runtime_error("This mode doesn't currently exist for this game");
+  game_mode_t target = isModeSupported(m) ? m : m - 1;
+  // press select until the correct mode is reached
+  while (readRam(&system, 0x96) != target) {
+    environment->pressSelect(2);
   }
+  //reset the environment to apply changes.
+  environment->softReset();
 }
 
 // The left difficulty switch sets the width of the CPU opponent's bat.
