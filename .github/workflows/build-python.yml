@@ -72,8 +72,9 @@ jobs:
       uses: Jimver/cuda-toolkit@v0.2.36
       with:
         cuda: '12.6.2'
-        method: 'network'
-        sub-packages: '["nvcc", "cudart"]'
+        # CUDA 12.6 has no network packages for Ubuntu 26.04.
+        method: 'local'
+        linux-local-args: '["--toolkit"]'
 
     - name: Install CUDA Toolkit (Windows)
       if: runner.os == 'Windows'
