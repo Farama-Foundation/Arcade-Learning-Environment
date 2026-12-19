@@ -1,4 +1,4 @@
-[![Python](https://img.shields.io/pypi/pyversions/ale-py.svg)](https://badge.fury.io/py/ale-py)
+[![Python](https://img.shields.io/pypi/pyversions/ale-py.svg)](https://pypi.org/project/ale-py/)
 [![PyPI Version](https://img.shields.io/pypi/v/ale-py)](https://pypi.org/project/ale-py)
 
 <p align="center">
