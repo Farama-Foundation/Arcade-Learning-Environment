@@ -82,101 +82,115 @@ ale.restoreState(state)  # back to where we started
 
 ### *class* ale_py.ALEInterface(self)
 
-#### act
+#### act(self, action: int, paddle_strength: float = 1.0) → int
 
-#### cloneState
+#### act(self, action: [ale_py._ale_py.Action](#ale_py.Action), paddle_strength: float = 1.0) → int
 
-#### cloneSystemState
+#### cloneState(self, include_rng: bool = False) → [ale_py._ale_py.ALEState](#ale_py.ALEState)
 
-#### game_over
+#### cloneSystemState(self) → [ale_py._ale_py.ALEState](#ale_py.ALEState)
 
-#### game_truncated
+#### game_over(self, with_truncation: bool = True) → bool
 
-#### getAudio
+#### game_truncated(self) → bool
 
-#### getAudioSize
+#### getAudio(self) → numpy.ndarray[dtype=uint8, shape=(512)]
 
-#### getAvailableDifficulties
+#### getAudio(self, buffer: ndarray[dtype=uint8, shape=(512), order='C', device='cpu']) → None
 
-#### getAvailableModes
+#### getAudioSize(self) → int
 
-#### getBool
+#### getAvailableDifficulties(self) → list[int]
 
-#### getEpisodeFrameNumber
+#### getAvailableModes(self) → list[int]
 
-#### getFloat
+#### getBool(self, arg: str,)  → bool
 
-#### getFrameNumber
+#### getEpisodeFrameNumber(self) → int
 
-#### getInt
+#### getFloat(self, arg: str,)  → float
 
-#### getLegalActionSet
+#### getFrameNumber(self) → int
 
-#### getMinimalActionSet
+#### getInt(self, arg: str,)  → int
 
-#### getRAM
+#### getLegalActionSet(self) → list[[ale_py._ale_py.Action](#ale_py.Action)]
 
-#### getRAMSize
+#### getMinimalActionSet(self) → list[[ale_py._ale_py.Action](#ale_py.Action)]
 
-#### getScreen
+#### getRAM(self) → numpy.ndarray[dtype=uint8, shape=(128)]
 
-#### getScreenDims
+#### getRAM(self, buffer: ndarray[dtype=uint8, shape=(128), order='C', device='cpu']) → None
 
-#### getScreenGrayscale
+#### getRAMSize(self) → int
 
-#### getScreenRGB
+#### getScreen(self) → numpy.ndarray[dtype=uint8]
 
-#### getString
+#### getScreen(self, buffer: ndarray[dtype=uint8, order='C', device='cpu']) → None
+
+#### getScreenDims(self) → tuple
+
+#### getScreenGrayscale(self) → numpy.ndarray[dtype=uint8]
+
+#### getScreenGrayscale(self, buffer: ndarray[dtype=uint8, order='C', device='cpu']) → None
+
+#### getScreenRGB(self) → numpy.ndarray[dtype=uint8]
+
+#### getScreenRGB(self, buffer: ndarray[dtype=uint8, order='C', device='cpu']) → None
+
+#### getString(self, arg: str,)  → str
 
 #### isSupportedROM *= <nanobind.nb_func object>*
 
-#### lives
+#### lives(self) → int
 
-#### loadROM
+#### loadROM(self, arg: str,)  → None
 
-#### reset_game
+#### loadROM(self, arg: str | os.PathLike,)  → None
 
-#### restoreState
+#### reset_game(self) → None
 
-#### restoreSystemState
+#### restoreState(self, arg: [ale_py._ale_py.ALEState](#ale_py.ALEState),)  → None
 
-#### saveScreenPNG
+#### restoreSystemState(self, arg: [ale_py._ale_py.ALEState](#ale_py.ALEState),)  → None
 
-#### setBool
+#### saveScreenPNG(self, arg: str,)  → None
 
-#### setDifficulty
+#### setBool(self, arg0: str, arg1: bool,)  → None
 
-#### setFloat
+#### setDifficulty(self, arg: int,)  → None
 
-#### setInt
+#### setFloat(self, arg0: str, arg1: float,)  → None
+
+#### setInt(self, arg0: str, arg1: int,)  → None
 
 #### setLoggerMode *= <nanobind.nb_func object>*
 
-#### setMode
+#### setMode(self, arg: int,)  → None
 
-#### setRAM
+#### setRAM(self, arg0: int, arg1: int,)  → None
 
-#### setString
+#### setString(self, arg0: str, arg1: str,)  → None
 
 ### *class* ale_py.ALEState(self)
 
-### *class* ale_py.ALEState(self, arg0: [ale_py._ale_py.ALEState](#ale_py.ALEState), arg1: bytes, /)
+### *class* ale_py.ALEState(self, arg0: [ale_py._ale_py.ALEState](#ale_py.ALEState), arg1: bytes,)
 
-### *class* ale_py.ALEState(self, arg: bytes, /)
+### *class* ale_py.ALEState(self, arg: bytes,)
 
-#### equals
+#### equals(self, arg: [ale_py._ale_py.ALEState](#ale_py.ALEState),)  → bool
 
-#### getCurrentMode
+#### getCurrentMode(self) → int
 
-#### getDifficulty
+#### getDifficulty(self) → int
 
-#### getEpisodeFrameNumber
+#### getEpisodeFrameNumber(self) → int
 
-#### getFrameNumber
+#### getFrameNumber(self) → int
 
-#### serialize
+#### serialize(self) → bytes
 
-### *class* ale_py.Action(value, names=\_not_given, \*values, module=None, qualname=None, type=None, start=1, boundary=None)
+### *class* ale_py.Action(\*values)
 
 #### DOWN *= 5*
 
@@ -214,7 +228,7 @@ ale.restoreState(state)  # back to where we started
 
 #### UPRIGHTFIRE *= 14*
 
-### *class* ale_py.LoggerMode(value, names=\_not_given, \*values, module=None, qualname=None, type=None, start=1, boundary=None)
+### *class* ale_py.LoggerMode(\*values)
 
 #### Error *= 2*
 

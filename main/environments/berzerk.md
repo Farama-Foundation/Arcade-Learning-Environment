@@ -58,7 +58,7 @@ See variants section for the type of observation used by each environment id by 
 
 ### Reward
 
-You score points for destroying robots. For a more detailed documentation, see [the AtariAge page](https://atariage.com/manual_html_page.php?SystemID=2600&amp;SoftwareID=866&amp;itemTypeID=HTMLMANUAL).
+You score points for destroying robots. For a more detailed documentation, see [the AtariAge page](https://atariage.com/manual_html_page.php?SystemID=2600&SoftwareID=866&itemTypeID=HTMLMANUAL).
 
 ## Variants
 

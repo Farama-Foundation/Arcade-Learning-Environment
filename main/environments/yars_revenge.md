@@ -16,7 +16,7 @@ For more YarsRevenge variants with different observation and action spaces, see 
 
 The objective is to break a path through the shield and destroy the Qotile with a blast from the Zorlon Cannon.
 
-For more detailed documentation, see [the AtariAge page](https://atariage.com/manual_page.php?SoftwareLabelID=603&amp;currentPage=1&amp;maxPages=12)
+For more detailed documentation, see [the AtariAge page](https://atariage.com/manual_page.php?SoftwareLabelID=603&currentPage=1&maxPages=12)
 
 ## Actions
 

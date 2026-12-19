@@ -58,7 +58,7 @@ See variants section for the type of observation used by each environment id by 
 
 ### Reward
 
-You receive points for destroying enemies. For a more detailed documentation, see [the AtariAge page](https://atariage.com/manual_html_page.php?SystemID=2600&amp;SoftwareID=859&amp;itemTypeID=HTMLMANUAL).
+You receive points for destroying enemies. For a more detailed documentation, see [the AtariAge page](https://atariage.com/manual_html_page.php?SystemID=2600&SoftwareID=859&itemTypeID=HTMLMANUAL).
 
 ## Variants
 

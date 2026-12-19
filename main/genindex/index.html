@@ -1,6 +1,80 @@
 <!doctype html>
 <html class="no-js" lang="en" data-content_root="../">
   <head><meta charset="utf-8"/>
+    
+      <script>
+  (() => {
+    const measurementId = "G-TZ0TRJWFEZ";
+    const storageKey = "acceptedCookieAlert";
+    let enabled = false;
+
+    const enableAnalytics = () => {
+      if (enabled) return;
+      enabled = true;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+      // Queue configuration before loading Google's async script, so it cannot
+      // observe an unconfigured tag. Nothing is sent before the visitor allows it.
+      window.gtag("js", new Date());
+      window.gtag("config", measurementId);
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(measurementId);
+      document.head.appendChild(script);
+    };
+
+    let consent = null;
+    try {
+      consent = localStorage.getItem(storageKey);
+    } catch (_) {
+      // When storage is blocked, require a choice for each page visit.
+    }
+    if (consent === "true") {
+      enableAnalytics();
+      return;
+    }
+    if (consent === "false") return;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const boxElem = document.createElement("div");
+      boxElem.classList.add("cookie-alert");
+      const containerElem = document.createElement("div");
+      containerElem.classList.add("cookie-alert__container");
+      const textElem = document.createElement("p");
+      textElem.innerHTML = 'This page uses <a href="https://analytics.google.com/">Google Analytics</a> to collect statistics.';
+      containerElem.appendChild(textElem);
+
+      const choose = (allowed) => {
+        try {
+          localStorage.setItem(storageKey, String(allowed));
+        } catch (_) {
+          // Still honor the choice on this page if it cannot be persisted.
+        }
+        boxElem.remove();
+        if (allowed) enableAnalytics();
+      };
+      const declineBtn = Object.assign(document.createElement("button"), {
+        innerText: "Deny",
+        className: "farama-btn cookie-alert__button",
+        id: "cookie-alert__decline",
+        type: "button",
+      });
+      declineBtn.addEventListener("click", () => choose(false));
+      const acceptBtn = Object.assign(document.createElement("button"), {
+        innerText: "Allow",
+        className: "farama-btn cookie-alert__button",
+        id: "cookie-alert__accept",
+        type: "button",
+      });
+      acceptBtn.addEventListener("click", () => choose(true));
+      containerElem.appendChild(declineBtn);
+      containerElem.appendChild(acceptBtn);
+      boxElem.appendChild(containerElem);
+      document.body.appendChild(boxElem);
+    }, { once: true });
+  })();
+</script>
+    
     <meta name="viewport" content="width=device-width,initial-scale=1"/>
     <meta name="color-scheme" content="light dark">
     <meta name="description" content="">
@@ -10,7 +84,7 @@
     <meta property="og:url" content="https://ale.farama.org/genindex/" /><meta property="og:image" content="https://ale.farama.org/_static/img/ale-github.png" /><meta name="twitter:card" content="summary_large_image"><link rel="index" title="Index" href="#" /><link rel="search" title="Search" href="../search/" />
         <link rel="canonical" href="https://ale.farama.org/genindex/" />
 
-    <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 7.4.7 and Celshast 0.0.3 --><title>Index - Arcade Learning Environment Documentation</title>
+    <link rel="shortcut icon" href="../_static/favicon.svg"/><!-- Generated with Sphinx 9.1.1 and Celshast 0.0.4 --><title>Index - Arcade Learning Environment Documentation</title>
 <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/celshast.css?v=c1bb3f29" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/celshast-extensions.css?v=229a3378" />
@@ -426,7 +500,7 @@
   <h2>A</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEInterface.act">act (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.act">act() (ale_py.ALEInterface method)</a>
 </li>
         <li><a href="../python-interface/#ale_py.Action">Action (class in ale_py)</a>
 </li>
@@ -444,11 +518,11 @@
   <h2>C</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEInterface.cloneState">cloneState (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.cloneState">cloneState() (ale_py.ALEInterface method)</a>
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEInterface.cloneSystemState">cloneSystemState (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.cloneSystemState">cloneSystemState() (ale_py.ALEInterface method)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -480,7 +554,7 @@
   <h2>E</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEState.equals">equals (ale_py.ALEState attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEState.equals">equals() (ale_py.ALEState method)</a>
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
@@ -504,59 +578,59 @@
   <h2>G</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEInterface.game_over">game_over (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.game_over">game_over() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.game_truncated">game_truncated (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.game_truncated">game_truncated() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getAudio">getAudio (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getAudio">getAudio() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getAudioSize">getAudioSize (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getAudioSize">getAudioSize() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getAvailableDifficulties">getAvailableDifficulties (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getAvailableDifficulties">getAvailableDifficulties() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getAvailableModes">getAvailableModes (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getAvailableModes">getAvailableModes() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getBool">getBool (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getBool">getBool() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEState.getCurrentMode">getCurrentMode (ale_py.ALEState attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEState.getCurrentMode">getCurrentMode() (ale_py.ALEState method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEState.getDifficulty">getDifficulty (ale_py.ALEState attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEState.getDifficulty">getDifficulty() (ale_py.ALEState method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getEpisodeFrameNumber">getEpisodeFrameNumber (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getEpisodeFrameNumber">getEpisodeFrameNumber() (ale_py.ALEInterface method)</a>
 
         <ul>
-          <li><a href="../python-interface/#ale_py.ALEState.getEpisodeFrameNumber">(ale_py.ALEState attribute)</a>
+          <li><a href="../python-interface/#ale_py.ALEState.getEpisodeFrameNumber">(ale_py.ALEState method)</a>
 </li>
         </ul></li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getFloat">getFloat (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getFloat">getFloat() (ale_py.ALEInterface method)</a>
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getFrameNumber">getFrameNumber (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getFrameNumber">getFrameNumber() (ale_py.ALEInterface method)</a>
 
         <ul>
-          <li><a href="../python-interface/#ale_py.ALEState.getFrameNumber">(ale_py.ALEState attribute)</a>
+          <li><a href="../python-interface/#ale_py.ALEState.getFrameNumber">(ale_py.ALEState method)</a>
 </li>
         </ul></li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getInt">getInt (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getInt">getInt() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getLegalActionSet">getLegalActionSet (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getLegalActionSet">getLegalActionSet() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getMinimalActionSet">getMinimalActionSet (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getMinimalActionSet">getMinimalActionSet() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getRAM">getRAM (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getRAM">getRAM() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getRAMSize">getRAMSize (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getRAMSize">getRAMSize() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getScreen">getScreen (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getScreen">getScreen() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getScreenDims">getScreenDims (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getScreenDims">getScreenDims() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getScreenGrayscale">getScreenGrayscale (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getScreenGrayscale">getScreenGrayscale() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getScreenRGB">getScreenRGB (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getScreenRGB">getScreenRGB() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.getString">getString (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.getString">getString() (ale_py.ALEInterface method)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -586,9 +660,9 @@
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEInterface.lives">lives (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.lives">lives() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.loadROM">loadROM (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.loadROM">loadROM() (ale_py.ALEInterface method)</a>
 </li>
         <li><a href="../python-interface/#ale_py.LoggerMode">LoggerMode (class in ale_py)</a>
 </li>
@@ -610,13 +684,13 @@
   <h2>R</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEInterface.reset_game">reset_game (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.reset_game">reset_game() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.restoreState">restoreState (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.restoreState">restoreState() (ale_py.ALEInterface method)</a>
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEInterface.restoreSystemState">restoreSystemState (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.restoreSystemState">restoreSystemState() (ale_py.ALEInterface method)</a>
 </li>
         <li><a href="../python-interface/#ale_py.Action.RIGHT">RIGHT (ale_py.Action attribute)</a>
 </li>
@@ -630,27 +704,27 @@
   <h2>S</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEInterface.saveScreenPNG">saveScreenPNG (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.saveScreenPNG">saveScreenPNG() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEState.serialize">serialize (ale_py.ALEState attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEState.serialize">serialize() (ale_py.ALEState method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.setBool">setBool (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.setBool">setBool() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.setDifficulty">setDifficulty (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.setDifficulty">setDifficulty() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.setFloat">setFloat (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.setFloat">setFloat() (ale_py.ALEInterface method)</a>
 </li>
     </ul></td>
     <td style="width: 33%; vertical-align: top;"><ul>
-        <li><a href="../python-interface/#ale_py.ALEInterface.setInt">setInt (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.setInt">setInt() (ale_py.ALEInterface method)</a>
 </li>
         <li><a href="../python-interface/#ale_py.ALEInterface.setLoggerMode">setLoggerMode (ale_py.ALEInterface attribute)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.setMode">setMode (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.setMode">setMode() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.setRAM">setRAM (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.setRAM">setRAM() (ale_py.ALEInterface method)</a>
 </li>
-        <li><a href="../python-interface/#ale_py.ALEInterface.setString">setString (ale_py.ALEInterface attribute)</a>
+        <li><a href="../python-interface/#ale_py.ALEInterface.setString">setString() (ale_py.ALEInterface method)</a>
 </li>
     </ul></td>
   </tr></table>
@@ -751,64 +825,9 @@
       document.getElementById("farama-close-menu").addEventListener("click", toggleMenu);
     </script>
 
-    
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-TZ0TRJWFEZ"></script>
-      <script>
-        const enableGtag = () => {
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          gtag('config', 'G-TZ0TRJWFEZ');
-        }
-        (() => {
-            if (!localStorage.getItem("acceptedCookieAlert")) {
-                const boxElem = document.createElement("div");
-                boxElem.classList.add("cookie-alert");
-                const containerElem = document.createElement("div");
-                containerElem.classList.add("cookie-alert__container");
-                const textElem = document.createElement("p");
-                textElem.innerHTML = `This page uses <a href="https://analytics.google.com/">
-                                    Google Analytics</a> to collect statistics.`;
-                                    containerElem.appendChild(textElem);
-
-                const declineBtn = Object.assign(document.createElement("button"),
-                  {
-                    innerText: "Deny",
-                    className: "farama-btn cookie-alert__button",
-                    id: "cookie-alert__decline",
-                  }
-                );
-                declineBtn.addEventListener("click", () => {
-                  localStorage.setItem("acceptedCookieAlert", false);
-                  boxElem.remove();
-                });
-
-                const acceptBtn = Object.assign(document.createElement("button"),
-                  {
-                    innerText: "Allow",
-                    className: "farama-btn cookie-alert__button",
-                    id: "cookie-alert__accept",
-                  }
-                );
-                acceptBtn.addEventListener("click", () => {
-                  localStorage.setItem("acceptedCookieAlert", true);
-                  boxElem.remove();
-                  enableGtag();
-                });
-
-                containerElem.appendChild(declineBtn);
-                containerElem.appendChild(acceptBtn);
-                boxElem.appendChild(containerElem);
-                document.body.appendChild(boxElem);
-            } else if (localStorage.getItem("acceptedCookieAlert") === "true") {
-              enableGtag();
-            }
-        })()
-      </script>
-
     <script src="../_static/documentation_options.js?v=0409909a"></script>
-    <script src="../_static/doctools.js?v=9a2dae69"></script>
-    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/celshast.js?v=87571037"></script>
     
     <script defer src="https://farama.org/assets/docs/shared.js"></script>
