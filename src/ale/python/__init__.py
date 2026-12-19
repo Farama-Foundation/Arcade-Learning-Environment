@@ -51,3 +51,15 @@ try:
     __all__ += ["ALEVectorInterface"]
 except ImportError:
     pass
+
+try:
+    import sys as _sys
+
+    from farama_notifications import notifications as _notifications
+
+    _notice = _notifications.get("ale_py", {}).get(__version__)
+    if _notice:
+        print(_notice, file=_sys.stderr)
+except Exception:  # nosec
+    # Notifications must never prevent the package from importing.
+    pass
