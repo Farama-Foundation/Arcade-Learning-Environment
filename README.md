@@ -1,9 +1,13 @@
-[![Python](https://img.shields.io/pypi/pyversions/ale-py.svg)](https://badge.fury.io/py/ale-py)
+[![Python](https://img.shields.io/pypi/pyversions/ale-py.svg)](https://pypi.org/project/ale-py/)
 [![PyPI Version](https://img.shields.io/pypi/v/ale-py)](https://pypi.org/project/ale-py)
 
 <p align="center">
     <a href="https://ale.farama.org/" target = "_blank">
-    <img src="https://raw.githubusercontent.com/Farama-Foundation/Arcade-Learning-Environment/main/readme-logo-grey.png" width="500px" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/_static/img/ale-text-transparent-white.png">
+      <source media="(prefers-color-scheme: light)" srcset="docs/_static/img/ale-text-transparent.png">
+      <img alt="Arcade-Learning-Environment" src="https://raw.githubusercontent.com/Farama-Foundation/Arcade-Learning-Environment/main/docs/_static/img/ale-text-transparent.png" width="500px">
+    </picture>
 </a>
 </p>
 
