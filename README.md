@@ -42,7 +42,7 @@ The ALE currently supports four interfaces: C++, Python, Gymnasium and WASM.
 Python
 ------
 
-The Python interface supports CPython 3.11–3.15. Install the `ale-py` package distributed via PyPI:
+Install the Python interface from PyPI with `pip`.
 
 ```shell
 pip install ale-py
