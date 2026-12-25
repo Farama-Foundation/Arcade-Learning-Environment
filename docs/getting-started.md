@@ -4,12 +4,11 @@
 
 The Python interface `ale-py` supports the following configurations:
 
-| Platform | Architecture | Python Version |
-|:--------:|:------------:|:--------------:|
-|  Linux   | x64, aarch64  |   3.11–3.15    |
-|  macOS   |  x64, arm64  |   3.11–3.15    |
-| Windows  |    AMD64     |   3.11–3.15    |
-
+| Platform | Architecture |
+|:--------:|:------------:|
+|  Linux   | x64, aarch64 |
+|  macOS   |  x64, arm64  |
+| Windows  |    AMD64     |
 
 To install the Python interface from PyPI, simply run:
 
