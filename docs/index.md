@@ -70,7 +70,8 @@ visualization
 :hidden:
 :caption: Development
 
-Github <https://github.com/Farama-Foundation/Arcade-Learning-Environment>
 release_notes/index
+GitHub <https://github.com/Farama-Foundation/Arcade-Learning-Environment>
 Contribute to the Docs <https://github.com/Farama-Foundation/Arcade-Learning-Environment/blob/main/docs/README.md>
+Farama Discord <https://discord.gg/PfR7a79FpQ>
 ```

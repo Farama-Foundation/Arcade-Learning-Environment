@@ -2,16 +2,19 @@
 [![PyPI Version](https://img.shields.io/pypi/v/ale-py)](https://pypi.org/project/ale-py)
 
 <p align="center">
-    <a href="https://ale.farama.org/" target = "_blank">
+  <a href="https://ale.farama.org/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/_static/img/ale-text-transparent-white.png">
       <source media="(prefers-color-scheme: light)" srcset="docs/_static/img/ale-text-transparent.png">
-      <img alt="Arcade-Learning-Environment" src="https://raw.githubusercontent.com/Farama-Foundation/Arcade-Learning-Environment/main/docs/_static/img/ale-text-transparent.png" width="500px">
+      <img alt="Arcade Learning Environment" src="https://raw.githubusercontent.com/Farama-Foundation/Arcade-Learning-Environment/main/docs/_static/img/ale-text-transparent.png" width="500px">
     </picture>
-</a>
+  </a>
 </p>
 
-**The Arcade Learning Environment (ALE) is a simple framework that allows researchers and hobbyists to develop AI agents for Atari 2600 games.**
+The Arcade Learning Environment (ALE) provides Atari 2600 games for training and evaluating AI agents.
+
+[Documentation](https://ale.farama.org/) · [PyPI](https://pypi.org/project/ale-py/) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues) · [Farama Discord](https://discord.gg/PfR7a79FpQ)
+
 It is built on top of the Atari 2600 emulator [Stella](https://stella-emu.github.io) and separates the details of emulation from agent design.
 This [video](https://www.youtube.com/watch?v=nzUiEkasXZI) depicts over 50 games currently supported in the ALE.
 
@@ -141,8 +144,8 @@ while (!ale.gameOver()) {
 
 For more examples for NPM and standalone installs, see [docs/wasm/](docs/wasm/).
 
-Citing
-======
+Citation
+========
 
 If you use the ALE in your research, we ask that you please cite the following.
 
