@@ -264,11 +264,15 @@ bool CartridgeMC::load(Deserializer& in)
 
     // The currentBlock array
     limit = (uint32_t) in.getInt();
+    if(limit != 4)
+      return false;
     for(i = 0; i < limit; ++i)
       myCurrentBlock[i] = (uint8_t) in.getInt();
 
     // The 32K of RAM
     limit = (uint32_t) in.getInt();
+    if(limit != 32 * 1024)
+      return false;
     for(i = 0; i < limit; ++i)
       myRAM[i] = (uint8_t) in.getInt();
   }

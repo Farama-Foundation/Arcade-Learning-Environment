@@ -216,13 +216,21 @@ bool CartridgeE7::load(Deserializer& in)
     uint32_t i, limit;
 
     limit = (uint32_t) in.getInt();
+    if(limit != 2)
+      return false;
     for(i = 0; i < limit; ++i)
       myCurrentSlice[i] = (uint16_t) in.getInt();
 
-    myCurrentRAM = (uint16_t) in.getInt();
+    // bankRAM() indexes myRAM by this bank; there are four 256-byte banks
+    uint16_t ramBank = (uint16_t) in.getInt();
+    if(ramBank > 3)
+      return false;
+    myCurrentRAM = ramBank;
 
     // The 2048 bytes of RAM
     limit = (uint32_t) in.getInt();
+    if(limit != 2048)
+      return false;
     for(i = 0; i < limit; ++i)
       myRAM[i] = (uint8_t) in.getInt();
   }

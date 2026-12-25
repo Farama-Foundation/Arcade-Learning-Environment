@@ -183,6 +183,8 @@ bool Cartridge3E::load(Deserializer& in)
 
     // Input RAM
     uint32_t limit = (uint32_t) in.getInt();
+    if(limit != 32768)
+      return false;
     for(uint32_t addr = 0; addr < limit; ++addr)
       myRam[addr] = (uint8_t) in.getInt();
   }
