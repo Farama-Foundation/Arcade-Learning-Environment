@@ -75,6 +75,8 @@ to clearly report the method used in their experiments.
 
 ALE 0.6.0 introduced modes and difficulties, which can be set using the methods `setMode` and `setDifficulty`. These introduce a whole range of new environments. For more details, see [Machado et al. 2018](#ref-1).
 
+Some games also have modes for two or four players; `getAvailableModes()` lists only the single-player modes. See [multi-agent environments](multi-agent-environments.md#ale-multiplayer-interface) for how to play them.
+
 ## Settings
 
 The C++ and Python interfaces are configured with `setBool`, `setInt`, `setFloat` and `setString` (with matching getters). Most settings are read when a ROM is loaded, so set them **before** calling `loadROM`.
@@ -94,6 +96,7 @@ The C++ and Python interfaces are configured with `setBool`, `setInt`, `setFloat
 | `sound`                      | `bool`  | `false`        | Play the game audio (requires SDL support).                                                                                     |
 | `record_screen_dir`          | `str`   | `""`           | Directory to save every frame to as a PNG, see [visualization](visualization.md).                                               |
 | `record_sound_filename`      | `str`   | `""`           | File to save the audio to as a WAV (requires `sound`), see [visualization](visualization.md).                                   |
+| `max_turn_time`              | `int`   | `-1`           | In the turn-based two-player modes of Double Dunk, Othello, Tennis and Video Checkers, the frames a player may stall before being penalised; `-1` uses each game's default. |
 | `system_random_seed`         | `int`   | `4753849`      | Seed for the emulator's internal randomness; fixed by default for full determinism.                                              |
 
 
