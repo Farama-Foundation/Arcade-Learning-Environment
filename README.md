@@ -1,5 +1,8 @@
 [![Python](https://img.shields.io/pypi/pyversions/ale-py.svg)](https://pypi.org/project/ale-py/)
-[![PyPI Version](https://img.shields.io/pypi/v/ale-py)](https://pypi.org/project/ale-py)
+[![PyPI version](https://img.shields.io/pypi/v/ale-py.svg)](https://pypi.org/project/ale-py/)
+[![Tests](https://img.shields.io/github/actions/workflow/status/Farama-Foundation/Arcade-Learning-Environment/build-python.yml?branch=main&label=tests)](https://github.com/Farama-Foundation/Arcade-Learning-Environment/actions/workflows/build-python.yml)
+[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/)
+[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
 <p align="center">
   <a href="https://ale.farama.org/">
