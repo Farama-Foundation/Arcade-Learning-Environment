@@ -126,12 +126,15 @@ class AtariVectorEnv(VectorEnv):
         self.continuous = continuous
         self.continuous_action_threshold = continuous_action_threshold
         self.grayscale = grayscale
+        # `send` takes indices into the action set, which lacks the actions a game
+        # does not support. Those map to index 0 (NOOP), as they do in `AtariEnv`.
+        action_ids = {a: i for i, a in enumerate(self.ale.get_action_set())}
         self.map_action_idx = np.zeros((3, 3, 2), dtype=np.int32)
         for h in (-1, 0, 1):
             for v in (-1, 0, 1):
                 for f in (0, 1):
-                    action = AtariEnv.map_action_idx(h, v, bool(f)).value
-                    self.map_action_idx[h + 1, v + 1, f] = action
+                    action = AtariEnv.map_action_idx(h, v, bool(f))
+                    self.map_action_idx[h + 1, v + 1, f] = action_ids.get(action, 0)
 
         # Set up the observation space based on grayscale or RGB format
         obs_shape = (stack_num, img_height, img_width)
