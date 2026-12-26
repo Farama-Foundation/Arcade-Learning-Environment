@@ -1,13 +1,20 @@
-[![Python](https://img.shields.io/pypi/pyversions/ale-py.svg)](https://badge.fury.io/py/ale-py)
+[![Python](https://img.shields.io/pypi/pyversions/ale-py.svg)](https://pypi.org/project/ale-py/)
 [![PyPI Version](https://img.shields.io/pypi/v/ale-py)](https://pypi.org/project/ale-py)
 
 <p align="center">
-    <a href="https://ale.farama.org/" target = "_blank">
-    <img src="https://raw.githubusercontent.com/Farama-Foundation/Arcade-Learning-Environment/main/readme-logo-grey.png" width="500px" />
-</a>
+  <a href="https://ale.farama.org/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/_static/img/ale-text-transparent-white.png">
+      <source media="(prefers-color-scheme: light)" srcset="docs/_static/img/ale-text-transparent.png">
+      <img alt="Arcade Learning Environment" src="https://raw.githubusercontent.com/Farama-Foundation/Arcade-Learning-Environment/main/docs/_static/img/ale-text-transparent.png" width="500px">
+    </picture>
+  </a>
 </p>
 
-**The Arcade Learning Environment (ALE) is a simple framework that allows researchers and hobbyists to develop AI agents for Atari 2600 games.**
+The Arcade Learning Environment (ALE) provides Atari 2600 games for training and evaluating AI agents.
+
+[Documentation](https://ale.farama.org/) · [PyPI](https://pypi.org/project/ale-py/) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Farama-Foundation/Arcade-Learning-Environment/issues) · [Farama Discord](https://discord.gg/PfR7a79FpQ)
+
 It is built on top of the Atari 2600 emulator [Stella](https://stella-emu.github.io) and separates the details of emulation from agent design.
 This [video](https://www.youtube.com/watch?v=nzUiEkasXZI) depicts over 50 games currently supported in the ALE.
 
@@ -19,32 +26,32 @@ Features
 
 - Object-oriented framework with support to add agents and games.
 - Emulation core uncoupled from rendering and sound generation modules for fast emulation with minimal library dependencies.
-- Automatic extraction of game score and end-of-game signal for more than 100  Atari 2600 games.
+- Automatic extraction of game score and end-of-game signal for more than 100 Atari 2600 games.
 - Multi-platform code (compiled and tested under macOS, Windows, and several Linux distributions).
 - Python bindings through [nanobind](https://github.com/wjakob/nanobind).
 - Native support for [Gymnasium](http://github.com/farama-Foundation/gymnasium), the maintained fork of OpenAI Gym.
-- Atari roms are packaged within the pip package.
+- Atari ROMs are packaged within the pip package.
 - C++ based vectorizer for acting in multiple ROMs at the same time.
-- WebAssembly support for running ALE in the Browser
+- WebAssembly support for running ALE in the browser
 
 Quick Start
 ===========
 
-The ALE currently supports three different interfaces: C++, Python, Gymnasium and WASM.
+The ALE currently supports four interfaces: C++, Python, Gymnasium and WASM.
 
 Python
 ------
 
-The Python interface supports CPython 3.11–3.15. Install the `ale-py` package distributed via PyPI:
+Install the Python interface from PyPI with `pip`.
 
 ```shell
 pip install ale-py
 ```
 Note: Make sure you're using an up-to-date version of `pip` or the installation may fail.
 
-Note: Free-threaded CPython (the `t` ABI, e.g. `python3.14t`) aren't supported as OpenCV doesn't build compatible wheels on any system which is necessary for preprocessing. We will look to add support when OpenCV does.
+Note: ALE does not support free-threaded CPython builds (the `t` ABI, e.g. `python3.14t`).
 
-You can now import the ALE in your Python projects with providing a direct interface to Stella for interacting with games
+Import ALE in Python to interact directly with the Stella emulator:
 ```python
 from ale_py import ALEInterface, roms
 
@@ -82,7 +89,7 @@ To run with continuous actions, you can simply modify the call to `gym.make` abo
 env = gym.make('ALE/Breakout-v5', continuous=True, render_mode="human")
 ```
 
-For all the environments available and their description, see [gymnasium atari page](https://gymnasium.farama.org/environments/atari/).
+For descriptions of the available environments, see [Gymnasium’s Atari page](https://gymnasium.farama.org/environments/atari/).
 
 A vectorized environment with preprocessing, written in C++, is also available with `gym.make_vec("ALE/Breakout-v5", num_envs=10)`.
 See [vector-environment](https://ale.farama.org/vector-environment/) for more information.
@@ -116,7 +123,7 @@ WebAssembly
 
 The ALE can be compiled to WebAssembly for use directly in web browsers, enabling interactive demos, educational tools, and browser-based RL experiments without any installation.
 
-This be used through NPM (`> npm install @farama/ale-wasm`) or through a standalone compiled zip (see the release artifacts).
+Use it through npm (`npm install @farama/ale-wasm`) or download a standalone ZIP archive (see the release artifacts).
 
 **Example NPM usage:**
 ```javascript
@@ -137,8 +144,8 @@ while (!ale.gameOver()) {
 
 For more examples for NPM and standalone installs, see [docs/wasm/](docs/wasm/).
 
-Citing
-======
+Citation
+========
 
 If you use the ALE in your research, we ask that you please cite the following.
 

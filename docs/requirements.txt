@@ -1,9 +1,11 @@
-sphinx
+sphinx>=9
 sphinx-autobuild
 sphinx_github_changelog
 myst-parser
 sphinx_gallery @ git+https://github.com/sphinx-gallery/sphinx-gallery.git@4006662c8c1984453a247dc6d3df6260e5b00f4b
-celshast
+celshast>=0.0.4
 moviepy
 pygame
 gymnasium
+sphinx-sitemap>=2.6
+sphinx-markdown-builder>=0.6
