@@ -1,4 +1,5 @@
 import pickle
+import sys
 import warnings
 from unittest.mock import patch
 
@@ -74,6 +75,22 @@ def test_gym_render_kwarg(tetris_env):
     rgb_array = tetris_env.render()
     assert isinstance(rgb_array, np.ndarray)
     assert rgb_array.shape[-1] == 3
+
+
+def test_gym_close_releases_ale(tetris_env):
+    # The `human` render mode's window belongs to the ALE interface and is only
+    # destroyed with it, so closing the environment has to release the interface.
+    tetris_env.reset()
+    env = tetris_env.unwrapped
+    ale = env.ale
+    refcount = sys.getrefcount(ale)
+
+    tetris_env.close()
+    assert not hasattr(env, "ale")
+    assert sys.getrefcount(ale) == refcount - 1
+
+    # Closing an already closed environment is allowed.
+    tetris_env.close()
 
 
 @pytest.mark.parametrize(
