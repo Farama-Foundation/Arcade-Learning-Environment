@@ -315,6 +315,16 @@ class AtariEnv(gymnasium.Env, utils.EzPickle):
                 "Supported modes: `human`, `rgb_array`."
             )
 
+    def close(self) -> None:
+        """Closes the environment.
+
+        In `human` render mode, this also closes the display window. The window
+        belongs to the ALE interface and is only destroyed with it, so the
+        environment releases its interface and can't be used after closing.
+        """
+        if hasattr(self, "ale"):
+            del self.ale
+
     def _get_obs(self) -> np.ndarray | dict[str, np.ndarray]:
         """Retrieves the current observation using `obs_type`."""
         if self._obs_type == "ram":
