@@ -68,7 +68,7 @@ screen_obs = ale.getScreenRGB()
 
 ## Gymnasium
 
-For simplicity for installing ale-py with Gymnasium, `pip install "gymnasium[atari]"` shall install all necessary modules and ROMs. See Gymnasium [introductory page](https://gymnasium.farama.org/main/introduction/basic_usage/) for description of the API to interface with the environment.
+For simplicity for installing ale-py with Gymnasium, `pip install "gymnasium[atari]>=1.1.0"` shall install all necessary modules and ROMs. See Gymnasium [introductory page](https://gymnasium.farama.org/main/introduction/basic_usage/) for description of the API to interface with the environment.
 
 ```py
 import gymnasium as gym
