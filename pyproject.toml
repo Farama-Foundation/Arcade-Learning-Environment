@@ -45,18 +45,18 @@ dynamic = ["version"]
 [project.optional-dependencies]
 vector = [
     "gymnasium>=1.1.0",
-    "opencv-python>=3.0"
+    "opencv-python>=4.10.0.84"
 ]
 xla = [
     "gymnasium>=1.1.0",
-    "opencv-python>=3.0",
+    "opencv-python>=4.10.0.84",
     "jax >= 0.4.31",
     "chex",
 ]
 test = [
     "pytest>=7.0",
     "gymnasium>=1.1.0",
-    "opencv-python>=3.0",
+    "opencv-python>=4.10.0.84",
     "jax >= 0.4.31",
     "chex"
 ]
