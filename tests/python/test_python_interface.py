@@ -744,3 +744,29 @@ def test_fast_tia_update_emulates_identically(tetris_rom_path):
         assert rest_1 == rest_2
     # Nothing is drawn, so the screen is left as it was allocated.
     assert not np.array_equal(drawn_screen, skipped_screen)
+
+
+def test_qbert_lives_and_restart_game_over():
+    """Q*bert's lives byte (RAM 0x88) counts 2, 1, 0 and then 0xFF on the last life;
+    a death on the last life can restart the game within one frame (0xFF -> 0x02).
+    Both the life count and that game over read the byte as signed, which must not
+    depend on whether plain char is signed (it is unsigned on Linux aarch64)."""
+    ale = ale_py.ALEInterface()
+    ale.setInt("random_seed", 0)
+    ale.loadROM(roms.get_rom_path("qbert"))
+    ale.reset_game()
+    for _ in range(10):
+        ale.act(ale_py.Action.NOOP)
+    assert ale.getRAM()[0x88 - 0x80] == 0x02
+
+    for value, lives, game_over in [
+        (0x01, 3, False),
+        (0x00, 2, False),
+        (0xFF, 1, False),
+        (0x02, 0, True),
+    ]:
+        ale.setRAM(0x88 - 0x80, value)
+        ale.act(ale_py.Action.NOOP)
+        assert ale.getRAM()[0x88 - 0x80] == value
+        assert ale.lives() == lives
+        assert ale.game_over() == game_over
