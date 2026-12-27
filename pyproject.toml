@@ -38,7 +38,7 @@ classifiers = [
 ]
 dependencies = [
     "farama-notifications>=0.0.1",
-    "numpy>1.20",
+    "numpy>=2.0",
 ]
 dynamic = ["version"]
 
