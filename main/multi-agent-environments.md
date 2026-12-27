@@ -302,10 +302,10 @@ The Atari environments are based off the [Arcade Learning Environment](https://g
 
 ## Installation
 
-The unique dependencies for this set of environments can be installed via:
+The Atari examples use the environment registry introduced in PettingZoo 1.27.0. Install the Atari extra with:
 
 ```bash
-pip install pettingzoo[atari]
+pip install "pettingzoo[atari]>=1.27.0"
 ```
 
 ## Usage
@@ -313,8 +313,9 @@ pip install pettingzoo[atari]
 To launch a [Space Invaders](https://pettingzoo.farama.org/environments/atari/space_invaders/) environment with agents taking random actions:
 
 ```python
-from pettingzoo.atari import space_invaders_v2
-env = space_invaders_v2.env(render_mode="human")
+from pettingzoo import make
+
+env = make("aec", "atari/space_invaders-v2", render_mode="human")
 
 env.reset()
 for agent in env.agent_iter():
@@ -350,9 +351,9 @@ Here is some example usage for the Atari preprocessing:
 
 ```python
 import supersuit
-from pettingzoo.atari import space_invaders_v2
+from pettingzoo import make
 
-env = space_invaders_v2.env()
+env = make("aec", "atari/space_invaders-v2")
 
 # as per OpenAI Baselines' MaxAndSkip wrapper, maxes over the last 2 frames
 # to deal with frame flickering
@@ -377,7 +378,16 @@ env = supersuit.frame_stack_v1(env, 4)
 All the Atari environments have the following environment parameters:
 
 ```python
-<atari_game>.env(obs_type='rgb_image', full_action_space=True, max_cycles=100000, auto_rom_install_path=None)
+from pettingzoo import make
+
+env = make(
+    "aec",
+    "atari/space_invaders-v2",
+    obs_type="rgb_image",
+    full_action_space=True,
+    max_cycles=100000,
+    auto_rom_install_path=None,
+)
 ```
 
 `obs_type`:  There are three possible values for this parameter:

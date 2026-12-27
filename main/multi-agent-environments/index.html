@@ -790,16 +790,17 @@
 </html>
 <section id="installation">
 <h2>Installation<a class="headerlink" href="#installation" title="Link to this heading">¶</a></h2>
-<p>The unique dependencies for this set of environments can be installed via:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>pettingzoo<span class="o">[</span>atari<span class="o">]</span>
+<p>The Atari examples use the environment registry introduced in PettingZoo 1.27.0. Install the Atari extra with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"pettingzoo[atari]&gt;=1.27.0"</span>
 </pre></div>
 </div>
 </section>
 <section id="usage">
 <h2>Usage<a class="headerlink" href="#usage" title="Link to this heading">¶</a></h2>
 <p>To launch a <a class="reference external" href="https://pettingzoo.farama.org/environments/atari/space_invaders/">Space Invaders</a> environment with agents taking random actions:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pettingzoo.atari</span><span class="w"> </span><span class="kn">import</span> <span class="n">space_invaders_v2</span>
-<span class="n">env</span> <span class="o">=</span> <span class="n">space_invaders_v2</span><span class="o">.</span><span class="n">env</span><span class="p">(</span><span class="n">render_mode</span><span class="o">=</span><span class="s2">"human"</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pettingzoo</span><span class="w"> </span><span class="kn">import</span> <span class="n">make</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">make</span><span class="p">(</span><span class="s2">"aec"</span><span class="p">,</span> <span class="s2">"atari/space_invaders-v2"</span><span class="p">,</span> <span class="n">render_mode</span><span class="o">=</span><span class="s2">"human"</span><span class="p">)</span>
 
 <span class="n">env</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">agent</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">agent_iter</span><span class="p">():</span>
@@ -833,9 +834,9 @@
 </div>
 <p>Here is some example usage for the Atari preprocessing:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">supersuit</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">pettingzoo.atari</span><span class="w"> </span><span class="kn">import</span> <span class="n">space_invaders_v2</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pettingzoo</span><span class="w"> </span><span class="kn">import</span> <span class="n">make</span>
 
-<span class="n">env</span> <span class="o">=</span> <span class="n">space_invaders_v2</span><span class="o">.</span><span class="n">env</span><span class="p">()</span>
+<span class="n">env</span> <span class="o">=</span> <span class="n">make</span><span class="p">(</span><span class="s2">"aec"</span><span class="p">,</span> <span class="s2">"atari/space_invaders-v2"</span><span class="p">)</span>
 
 <span class="c1"># as per OpenAI Baselines' MaxAndSkip wrapper, maxes over the last 2 frames</span>
 <span class="c1"># to deal with frame flickering</span>
@@ -859,7 +860,16 @@
 <section id="common-parameters">
 <h2>Common Parameters<a class="headerlink" href="#common-parameters" title="Link to this heading">¶</a></h2>
 <p>All the Atari environments have the following environment parameters:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="o">&lt;</span><span class="n">atari_game</span><span class="o">&gt;.</span><span class="n">env</span><span class="p">(</span><span class="n">obs_type</span><span class="o">=</span><span class="s1">'rgb_image'</span><span class="p">,</span> <span class="n">full_action_space</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_cycles</span><span class="o">=</span><span class="mi">100000</span><span class="p">,</span> <span class="n">auto_rom_install_path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pettingzoo</span><span class="w"> </span><span class="kn">import</span> <span class="n">make</span>
+
+<span class="n">env</span> <span class="o">=</span> <span class="n">make</span><span class="p">(</span>
+    <span class="s2">"aec"</span><span class="p">,</span>
+    <span class="s2">"atari/space_invaders-v2"</span><span class="p">,</span>
+    <span class="n">obs_type</span><span class="o">=</span><span class="s2">"rgb_image"</span><span class="p">,</span>
+    <span class="n">full_action_space</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">max_cycles</span><span class="o">=</span><span class="mi">100000</span><span class="p">,</span>
+    <span class="n">auto_rom_install_path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">obs_type</span></code>:  There are three possible values for this parameter:</p>
