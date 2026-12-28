@@ -12,6 +12,8 @@ on:
         required: false
         default: false
   push:
+    branches: [main]
+    tags: ['**']
     paths-ignore:
       - "docs/**"
   pull_request:
