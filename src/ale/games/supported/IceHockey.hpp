@@ -45,6 +45,7 @@ class IceHockeySettings : public RomSettings {
 
   // get the most recently observed reward
   reward_t getReward() const override;
+  reward_t getPlayerReward(int player) const override;
 
   // the rom-name
   const char* rom() const override { return "ice_hockey"; }
@@ -75,6 +76,7 @@ class IceHockeySettings : public RomSettings {
   // returns a list of mode that the game can be played in
   // in this game, there are 2 available modes
   ModeVect getAvailableModes() override;
+  ModeVect getMultiplayerModes(int num_players) override;
 
   // set the mode of the game
   // the given mode must be one returned by the previous function

@@ -39,6 +39,7 @@ class OthelloSettings : public RomSettings {
   bool isTerminal() const override;
 
   reward_t getReward() const override;
+  reward_t getPlayerReward(int player) const override;
 
   const char* rom() const override { return "othello"; }
 
@@ -55,7 +56,20 @@ class OthelloSettings : public RomSettings {
 
   void loadState(stella::Deserializer& ser) override;
 
+
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+
+  void saveMultiplayerState(stella::Serializer& ser) override;
+
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+
+  void resetMultiplayerState() override;
+
   ModeVect getAvailableModes() override;
+  ModeVect getMultiplayerModes(int num_players) override;
+
+  // reads the anti-stalling timeout from the environment settings
+  void modifyEnvironmentSettings(stella::Settings& settings) override;
 
   void setMode(game_mode_t m, stella::System& system,
                std::unique_ptr<StellaEnvironmentWrapper> environment) override;
@@ -67,6 +81,11 @@ class OthelloSettings : public RomSettings {
   reward_t m_reward;
   int m_score;
   int m_no_input;
+  reward_t m_reward_p2;
+  bool two_player_mode = false;
+  // Move anti-stalling state (two-player mode only)
+  int turn_same_count = 0;
+  int max_turn_time = 0;
 };
 
 }  // namespace ale

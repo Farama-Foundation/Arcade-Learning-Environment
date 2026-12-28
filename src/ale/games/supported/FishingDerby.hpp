@@ -45,6 +45,15 @@ class FishingDerbySettings : public RomSettings {
 
   // get the most recently observed reward
   reward_t getReward() const override;
+  reward_t getPlayerReward(int player) const override;
+
+  // returns a list of mode that the game can be played in
+  ModeVect getAvailableModes() override;
+  ModeVect getMultiplayerModes(int num_players) override;
+
+  // set the mode of the game
+  void setMode(game_mode_t m, stella::System& system,
+               std::unique_ptr<StellaEnvironmentWrapper> environment) override;
 
   // the rom-name
   const char* rom() const override { return "fishing_derby"; }

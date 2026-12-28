@@ -45,6 +45,7 @@ class DoubleDunkSettings : public RomSettings {
 
   // get the most recently observed reward
   reward_t getReward() const override;
+  reward_t getPlayerReward(int player) const override;
 
   // the rom-name
   const char* rom() const override { return "double_dunk"; }
@@ -70,6 +71,11 @@ class DoubleDunkSettings : public RomSettings {
   // loads the state of the rom settings
   void loadState(stella::Deserializer& ser) override;
 
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+  void saveMultiplayerState(stella::Serializer& ser) override;
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+  void resetMultiplayerState() override;
+
   ActionVect getStartingActions() override;
 
   int lives() override { return 0; }
@@ -77,6 +83,10 @@ class DoubleDunkSettings : public RomSettings {
   // returns a list of mode that the game can be played in
   // in this game, there are 16 available modes
   ModeVect getAvailableModes() override;
+  ModeVect getMultiplayerModes(int num_players) override;
+
+  // reads the anti-stalling timeout from the environment settings
+  void modifyEnvironmentSettings(stella::Settings& settings) override;
 
   // set the mode of the game
   // the given mode must be one returned by the previous function
@@ -87,6 +97,11 @@ class DoubleDunkSettings : public RomSettings {
   bool m_terminal;
   reward_t m_reward;
   reward_t m_score;
+  reward_t m_reward_p2;
+  bool is_two_player = false;
+  // Play-choice anti-stalling state (two-player mode only)
+  int no_choice_counter = 0;
+  int max_turn_time = 0;
 
   // this game has a menu that allows to define various yes/no options
   // this function goes to the next option in the menu

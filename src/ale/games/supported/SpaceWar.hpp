@@ -39,6 +39,7 @@ class SpaceWarSettings : public RomSettings {
   bool isTerminal() const override;
 
   reward_t getReward() const override;
+  reward_t getPlayerReward(int player) const override;
 
   const char* rom() const override { return "space_war"; }
 
@@ -55,7 +56,17 @@ class SpaceWarSettings : public RomSettings {
 
   void loadState(stella::Deserializer& ser) override;
 
+
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+
+  void saveMultiplayerState(stella::Serializer& ser) override;
+
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+
+  void resetMultiplayerState() override;
+
   ModeVect getAvailableModes() override;
+  ModeVect getMultiplayerModes(int num_players) override;
 
   void setMode(game_mode_t m, stella::System& system,
                std::unique_ptr<StellaEnvironmentWrapper> environment) override;
@@ -64,6 +75,8 @@ class SpaceWarSettings : public RomSettings {
   bool m_terminal;
   reward_t m_reward;
   int m_score;
+  int m_score_p2;
+  bool is_two_player = false;
 };
 
 }  // namespace ale

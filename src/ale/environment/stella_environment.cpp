@@ -33,9 +33,7 @@ StellaEnvironment::StellaEnvironment(OSystem* osystem, RomSettings* settings)
       m_settings(settings),
       m_phosphor_blend(osystem),
       m_screen(m_osystem->console().mediaSource().height(),
-               m_osystem->console().mediaSource().width()),
-      m_player_a_action(PLAYER_A_NOOP),
-      m_player_b_action(PLAYER_B_NOOP) {
+               m_osystem->console().mediaSource().width()) {
   // Determine whether this is a paddle-based game
   if (m_osystem->console().properties().get(Controller_Left) == "PADDLES" ||
       m_osystem->console().properties().get(Controller_Right) == "PADDLES") {
@@ -64,7 +62,7 @@ StellaEnvironment::StellaEnvironment(OSystem* osystem, RomSettings* settings)
   Logger::Info << "Random seed is " << seed << std::endl;
 
   // Set current mode to the ROM's default mode
-  m_state.setCurrentMode(settings->getDefaultMode());
+  setMode(settings->getDefaultMode());
 
   m_max_num_frames_per_episode =
       m_osystem->settings().getInt("max_num_frames_per_episode");
@@ -99,6 +97,7 @@ StellaEnvironment::StellaEnvironment(OSystem* osystem, RomSettings* settings)
 
 /** Resets the system to its start state. */
 void StellaEnvironment::reset() {
+  m_state.startGame();
   m_state.resetEpisodeFrameNumber();
   // Reset the paddles
   m_state.resetPaddles(m_osystem->event());
@@ -110,7 +109,7 @@ void StellaEnvironment::reset() {
   int noopSteps;
   noopSteps = 60;
 
-  emulate(PLAYER_A_NOOP, PLAYER_B_NOOP, 1.0, 1.0, noopSteps);
+  emulate({}, noopSteps);
   // Reset the emulator
   softReset();
 
@@ -125,7 +124,13 @@ void StellaEnvironment::reset() {
   // Apply necessary actions specified by the rom itself
   ActionVect startingActions = m_settings->getStartingActions();
   for (size_t i = 0; i < startingActions.size(); i++) {
-    emulate(startingActions[i], PLAYER_B_NOOP, 1.0, 1.0);
+    emulate({{{startingActions[i]}}});
+  }
+
+  if (m_state.getNumStartedPlayers() > 1) {
+    for (int p = 0; p < m_state.getNumStartedPlayers(); p++) {
+      m_state.setStartLives(p, m_settings->getPlayerLives(p));
+    }
   }
 }
 
@@ -143,43 +148,27 @@ void StellaEnvironment::restoreState(const ALEState& target_state) {
   processScreen();
 }
 
-void StellaEnvironment::noopIllegalActions(Action& player_a_action,
-                                           Action& player_b_action) {
-  if (player_a_action < (Action)PLAYER_B_NOOP &&
-      !m_settings->isLegal(player_a_action)) {
-    player_a_action = (Action)PLAYER_A_NOOP;
+Action StellaEnvironment::legalOrNoop(Action action) const {
+  // RESET doesn't play nice with our clean notions of RL environments
+  if (action == RESET || (action < PLAYER_B_NOOP && !m_settings->isLegal(action))) {
+    return PLAYER_A_NOOP;
   }
-  // Also drop RESET, which doesn't play nice with our clean notions of RL environments
-  else if (player_a_action == RESET)
-    player_a_action = (Action)PLAYER_A_NOOP;
-
-  if (player_b_action < (Action)RESET &&
-      !m_settings->isLegal((Action)((int)player_b_action - PLAYER_B_NOOP))) {
-    player_b_action = (Action)PLAYER_B_NOOP;
-  } else if (player_b_action == RESET)
-    player_b_action = (Action)PLAYER_B_NOOP;
+  return action;
 }
 
-reward_t StellaEnvironment::act(Action player_a_action, Action player_b_action,
-                                float paddle_a_strength, float paddle_b_strength) {
-  // Total reward received as we repeat the action
-  reward_t sum_rewards = 0;
+PlayerRewards StellaEnvironment::act(const PlayerInputs& inputs) {
+  const size_t num_players = m_state.getNumActivePlayers();
+  // ALE has always drawn sticky-action samples for two players, even in
+  // single-player modes; the second draw keeps those random streams unchanged.
+  const size_t num_draws = std::max<size_t>(2, num_players);
 
-  Random& rng = getEnvironmentRNG();
-
-  // Apply the same action for a given number of times... note that act() will refuse to emulate
-  //  past the terminal state
+  PlayerRewards rewards{};
   for (size_t i = 0; i < m_frame_skip; i++) {
     // Stochastically drop actions, according to m_repeat_action_probability
-    if (rng.nextDouble() >= m_repeat_action_probability) {
-      m_player_a_action = player_a_action;
-      m_paddle_a_strength = paddle_a_strength;
+    for (size_t p = 0; p < num_draws; p++) {
+      if (m_random.nextDouble() >= m_repeat_action_probability) m_inputs[p] = inputs[p];
     }
-    // @todo Possibly optimize by avoiding call to rand() when player B is "off" ?
-    if (rng.nextDouble() >= m_repeat_action_probability) {
-      m_player_b_action = player_b_action;
-      m_paddle_b_strength = paddle_b_strength;
-    }
+    std::fill(m_inputs.begin() + num_draws, m_inputs.end(), PlayerInput{});
 
     // If so desired, request one frame's worth of sound (this does nothing if recording
     // is not enabled)
@@ -192,46 +181,29 @@ reward_t StellaEnvironment::act(Action player_a_action, Action player_b_action,
     if (m_screen_exporter.get() != NULL)
       m_screen_exporter->saveNext(m_screen);
 
-    // Use the stored actions, which may or may not have changed this frame
-    sum_rewards += oneStepAct(m_player_a_action, m_player_b_action,
-                              m_paddle_a_strength, m_paddle_b_strength);
+    // Once in a terminal state, refuse to go any further; reset() must be called
+    if (!isTerminal()) {
+      PlayerInputs legal = m_inputs;
+      for (PlayerInput& input : legal) input.action = legalOrNoop(input.action);
+      emulate(legal);
+      m_state.incrementFrame();
+      for (size_t p = 0; p < num_players; p++) rewards[p] += m_settings->getPlayerReward(p);
+    }
 
     // Process audio for user queries (accounts for frame_skip)
     processAudio(i);
   }
 
-  return std::clamp(sum_rewards, m_reward_min, m_reward_max);
+  for (reward_t& r : rewards) r = std::clamp(r, m_reward_min, m_reward_max);
+  return rewards;
 }
 
 /** This functions emulates a push on the reset button of the console */
 void StellaEnvironment::softReset() {
-  emulate(RESET, PLAYER_B_NOOP, 1.0, 1.0, m_num_reset_steps);
+  emulate({{{RESET}}}, m_num_reset_steps);
 
   // Reset previous actions to NOOP for correct action repeating
-  m_player_a_action = PLAYER_A_NOOP;
-  m_player_b_action = PLAYER_B_NOOP;
-}
-
-/** Applies the given actions (e.g. updating paddle positions when the paddle is used)
- *  and performs one simulation step in Stella. */
-reward_t StellaEnvironment::oneStepAct(Action player_a_action, Action player_b_action,
-                                       float paddle_a_strength, float paddle_b_strength) {
-  // Once in a terminal state, refuse to go any further (special actions must be handled
-  //  outside of this environment; in particular reset() should be called rather than passing
-  //  RESET or SYSTEM_RESET.
-  if (isTerminal())
-    return 0;
-
-  // Convert illegal actions into NOOPs; actions such as reset are always legal
-  noopIllegalActions(player_a_action, player_b_action);
-
-  // Emulate in the emulator
-  emulate(player_a_action, player_b_action,
-          paddle_a_strength, paddle_b_strength);
-  // Increment the number of frames seen so far
-  m_state.incrementFrame();
-
-  return m_settings->getReward();
+  clearStickyActions();
 }
 
 bool StellaEnvironment::isTerminal() const {
@@ -250,8 +222,15 @@ bool StellaEnvironment::isGameTruncated() const {
     truncate |= m_state.getEpisodeFrameNumber() >= m_max_num_frames_per_episode;
 
   // Optionally truncate if we've lost a life
-  if (m_truncate_on_loss_of_life)
-    truncate |= m_settings->lives() < m_max_lives;
+  if (m_truncate_on_loss_of_life) {
+    if (m_state.getNumStartedPlayers() == 1) {
+      truncate |= m_settings->lives() < m_max_lives;
+    } else {
+      // Truncation is shared by all players, so any player losing a life triggers it
+      for (int p = 0; p < m_state.getNumStartedPlayers(); p++)
+        truncate |= m_settings->getPlayerLives(p) < m_state.getStartLives(p);
+    }
+  }
 
   return truncate;
 }
@@ -263,7 +242,7 @@ void StellaEnvironment::pressSelect(size_t num_steps) {
   }
   processScreen();
   processRAM();
-  emulate(PLAYER_A_NOOP, PLAYER_B_NOOP, 1.0, 1.0);
+  emulate({});
   m_state.incrementFrame();
 }
 
@@ -271,39 +250,44 @@ void StellaEnvironment::setDifficulty(difficulty_t value) {
   m_state.setDifficulty(value);
 }
 
-void StellaEnvironment::setMode(game_mode_t value) {
-  m_state.setCurrentMode(value);
+// helper function for setMode
+bool in_modes(const ModeVect & modes, game_mode_t m){
+  return std::find(modes.begin(), modes.end(), m) != modes.end();
 }
 
-void StellaEnvironment::emulate(
-  Action player_a_action, Action player_b_action,
-  float paddle_a_strength, float paddle_b_strength,
-  size_t num_steps
-) {
+void StellaEnvironment::setMode(game_mode_t value) {
+  for (int num_players = 1; num_players <= 4; num_players++) {
+    if (in_modes(m_settings->getModes(num_players), value)) {
+      m_state.setNumActivePlayers(num_players);
+      m_state.setCurrentMode(value);
+      return;
+    }
+  }
+  throw std::runtime_error("Invalid game mode requested");
+}
+
+void StellaEnvironment::emulate(const PlayerInputs& inputs, size_t num_steps) {
   Event* event = m_osystem->event();
 
-  // Handle paddles separately: we have to manually update the paddle positions at each step
-  if (m_use_paddles) {
-    // Run emulator forward for 'num_steps'
-    for (size_t t = 0; t < num_steps; t++) {
-      // Update paddle position at every step
-      m_state.applyActionPaddles(
-        event,
-        player_a_action, paddle_a_strength,
-        player_b_action, paddle_b_strength
-      );
+  // Single-player modes leave paddles 2 and 3 at their power-on state, as ALE always has.
+  const size_t num_controllers =
+      m_use_paddles && m_state.getNumStartedPlayers() > 1 ? kMaxPlayers : 2;
 
-      m_osystem->console().mediaSource().update();
-      m_settings->step(m_osystem->console().system());
+  for (size_t t = 0; t < num_steps; t++) {
+    // Paddles move at every step, whereas joystick switches only need to be set once
+    if (m_use_paddles) {
+      m_state.resetKeys(event);
+      for (size_t p = 0; p < num_controllers; p++) {
+        m_state.applyPaddle(event, p, inputs[p].action, inputs[p].paddle_strength);
+      }
+    } else if (t == 0) {
+      m_state.resetKeys(event);
+      for (size_t p = 0; p < num_controllers; p++) {
+        m_state.applyJoystick(event, p, inputs[p].action);
+      }
     }
-  } else {
-    // In joystick mode we only need to set the action events once
-    m_state.applyActionJoysticks(event, player_a_action, player_b_action);
-
-    for (size_t t = 0; t < num_steps; t++) {
-      m_osystem->console().mediaSource().update();
-      m_settings->step(m_osystem->console().system());
-    }
+    m_osystem->console().mediaSource().update();
+    m_settings->step(m_osystem->console().system());
   }
 
   // Parse screen and RAM into their respective data structures
