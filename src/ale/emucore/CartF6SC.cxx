@@ -220,6 +220,8 @@ bool CartridgeF6SC::load(Deserializer& in)
 
     // The 128 bytes of RAM
     uint32_t limit = (uint32_t) in.getInt();
+    if(limit != 128)
+      return false;
     for(uint32_t i = 0; i < limit; ++i)
       myRAM[i] = (uint8_t) in.getInt();
   }

@@ -509,6 +509,34 @@ def test_restore_corrupted_state_raises(tetris, transform):
         tetris.restoreState(corrupted)
 
 
+def _resize_riot_ram(inner, delta):
+    """Sets the saved RIOT RAM length to 128 + delta, keeping the rest of the state parseable."""
+    tag = struct.pack("<i", 5) + b"M6532"
+    count_at = inner.index(tag) + len(tag)
+    assert struct.unpack_from("<i", inner, count_at) == (128,)
+    ram_end = count_at + 4 + 128 * 4
+    if delta >= 0:
+        body = inner[:ram_end] + struct.pack("<i", 0) * delta + inner[ram_end:]
+    else:
+        body = inner[: ram_end + 4 * delta] + inner[ram_end:]
+    return body[:count_at] + struct.pack("<i", 128 + delta) + body[count_at + 4 :]
+
+
+@pytest.mark.parametrize("delta", [-1, 1, 16], ids=["short", "one-over", "past-ram"])
+def test_restore_state_with_wrong_array_length_raises(tetris, delta):
+    """A saved array length must match the emulator's array, not size the write into it."""
+    state = tetris.cloneState()
+    corrupted = _corrupt_inner_state(
+        state, lambda inner: _resize_riot_ram(inner, delta)
+    )
+
+    with pytest.raises(RuntimeError, match="Failed to restore emulator state"):
+        tetris.restoreState(corrupted)
+
+    # The genuine state still restores after a rejected one
+    tetris.restoreState(state)
+
+
 def test_deserialize_truncated_state_raises(tetris):
     serialized = tetris.cloneState().serialize()
     with pytest.raises(RuntimeError, match="truncated or corrupt"):

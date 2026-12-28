@@ -237,6 +237,8 @@ bool CartridgeE0::load(Deserializer& in)
       return false;
 
     uint32_t limit = (uint32_t) in.getInt();
+    if(limit != 4)
+      return false;
     for(uint32_t i = 0; i < limit; ++i)
       myCurrentSlice[i] = (uint16_t) in.getInt();
   }

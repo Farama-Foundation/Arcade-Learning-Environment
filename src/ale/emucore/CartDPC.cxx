@@ -507,26 +507,36 @@ bool CartridgeDPC::load(Deserializer& in)
 
     // The top registers for the data fetchers
     limit = (uint32_t) in.getInt();
+    if(limit != 8)
+      return false;
     for(i = 0; i < limit; ++i)
       myTops[i] = (uint8_t) in.getInt();
 
     // The bottom registers for the data fetchers
     limit = (uint32_t) in.getInt();
+    if(limit != 8)
+      return false;
     for(i = 0; i < limit; ++i)
       myBottoms[i] = (uint8_t) in.getInt();
 
     // The counter registers for the data fetchers
     limit = (uint32_t) in.getInt();
+    if(limit != 8)
+      return false;
     for(i = 0; i < limit; ++i)
       myCounters[i] = (uint16_t) in.getInt();
 
     // The flag registers for the data fetchers
     limit = (uint32_t) in.getInt();
+    if(limit != 8)
+      return false;
     for(i = 0; i < limit; ++i)
       myFlags[i] = (uint8_t) in.getInt();
 
     // The music mode flags for the data fetchers
     limit = (uint32_t) in.getInt();
+    if(limit != 3)
+      return false;
     for(i = 0; i < limit; ++i)
       myMusicMode[i] = in.getBool();
 

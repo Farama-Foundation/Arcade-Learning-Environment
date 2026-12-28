@@ -344,6 +344,8 @@ bool M6532::load(Deserializer& in)
 
     // Input the RAM
     uint32_t limit = (uint32_t) in.getInt();
+    if(limit != 128)
+      return false;
     for(uint32_t t = 0; t < limit; ++t)
       myRAM[t] = (uint8_t) in.getInt();
 
