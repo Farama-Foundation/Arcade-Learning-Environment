@@ -140,6 +140,12 @@ With `grayscale=False`, the shape is `(num_envs, stack_size, height, width, 3)` 
 
 `reset` accepts either an integer seed, which seeds the sub-environments with consecutive values starting at `seed`, or a NumPy array with one seed per sub-environment being reset.
 
+Each seed becomes that sub-environment’s `random_seed`, from which ALE also derives its `system_random_seed` (see the [settings](env-spec.md#settings)).
+It therefore determines both the sticky actions and the emulator’s own randomness, so differently seeded sub-environments go through different start states.
+`AtariEnv` uses its seed in the same way, so with `noop_max=0` (the number of no-ops is drawn differently) and `reset_pool_size=0`,
+a sub-environment matches an `AtariEnv` with the `AtariPreprocessing` and `FrameStackObservation` wrappers that is given the same seed.
+Unseeded environments draw their randomness from the operating system.
+
 Individual sub-environments can be reset with the `reset_mask` option, a boolean array of shape `(num_envs,)`. Sub-environments that are masked out are left untouched and report their current observation and info. Partial resets require `batch_size == num_envs` and a preceding full reset.
 
 ```python
@@ -244,7 +250,8 @@ Resetting an Atari console emulates around 68 frames of bring-up, which costs 10
 `reset_pool_size` start states are therefore split evenly between the sub-environments (at least one each).
 Each sub-environment emulates its share of resets for real, keeps a snapshot of each start state,
 and on later resets restores one of its own snapshots, picked uniformly at random, instead.
-Snapshots are not shared between sub-environments, so the total number of distinct start states is the same whatever `num_envs` is.
+Snapshots are not shared between sub-environments, and differently seeded sub-environments capture different start states,
+so the diversity of the pool as a whole does not depend on `num_envs`.
 
 The pool size does not change the steady-state steps per second, because a draw costs the same however many snapshots there are.
 A larger pool gives more distinct start states, but each sub-environment emulates more resets before it reaches the steady state,

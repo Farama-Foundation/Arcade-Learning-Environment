@@ -77,22 +77,22 @@ ALE 0.6.0 introduced modes and difficulties, which can be set using the methods 
 
 The C++ and Python interfaces are configured with `setBool`, `setInt`, `setFloat` and `setString` (with matching getters). Most settings are read when a ROM is loaded, so set them **before** calling `loadROM`.
 
-| Key                          | Type    | Default       | Description                                                                                                  |
-|------------------------------|---------|---------------|--------------------------------------------------------------------------------------------------------------|
-| `random_seed`                | `int`   | `-1`          | Seed for the environment’s random number generator (sticky actions, etc.). `-1` seeds from the current time. |
-| `repeat_action_probability`  | `float` | `0.25`        | Probability of repeating the previous action instead of the chosen one (sticky actions), see above.          |
-| `frame_skip`                 | `int`   | `1`           | Number of frames each call to `act` emulates with the same action; the rewards are summed.                   |
-| `max_num_frames_per_episode` | `int`   | `0`           | Truncate the episode after this many frames; `0` disables the limit.                                         |
-| `truncate_on_loss_of_life`   | `bool`  | `false`       | Truncate the episode when a life is lost.                                                                    |
-| `reward_min`, `reward_max`   | `int`   | int min / max | Clip the reward returned by `act` to this range.                                                             |
-| `color_averaging`            | `bool`  | `false`       | Average the colours of the current and previous frames to reduce flickering, see above.                      |
-| `paddle_min`, `paddle_max`   | `int`   | per game      | Override the range of paddle resistance values used by paddle games.                                         |
-| `sound_obs`                  | `bool`  | `false`       | Record the audio of each frame so that it can be read with `getAudio`.                                       |
-| `display_screen`             | `bool`  | `false`       | Display the screen in a window (requires SDL support).                                                       |
-| `sound`                      | `bool`  | `false`       | Play the game audio (requires SDL support).                                                                  |
-| `record_screen_dir`          | `str`   | `""`          | Directory to save every frame to as a PNG, see [visualization](visualization.md).                            |
-| `record_sound_filename`      | `str`   | `""`          | File to save the audio to as a WAV (requires `sound`), see [visualization](visualization.md).                |
-| `system_random_seed`         | `int`   | `4753849`     | Seed for the emulator’s internal randomness; fixed by default for full determinism.                          |
+| Key                          | Type    | Default       | Description                                                                                                                                        |
+|------------------------------|---------|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
+| `random_seed`                | `int`   | `-1`          | Seed for the environment’s random number generator (sticky actions, etc.). `-1` draws a random seed.                                               |
+| `repeat_action_probability`  | `float` | `0.25`        | Probability of repeating the previous action instead of the chosen one (sticky actions), see above.                                                |
+| `frame_skip`                 | `int`   | `1`           | Number of frames each call to `act` emulates with the same action; the rewards are summed.                                                         |
+| `max_num_frames_per_episode` | `int`   | `0`           | Truncate the episode after this many frames; `0` disables the limit.                                                                               |
+| `truncate_on_loss_of_life`   | `bool`  | `false`       | Truncate the episode when a life is lost.                                                                                                          |
+| `reward_min`, `reward_max`   | `int`   | int min / max | Clip the reward returned by `act` to this range.                                                                                                   |
+| `color_averaging`            | `bool`  | `false`       | Average the colours of the current and previous frames to reduce flickering, see above.                                                            |
+| `paddle_min`, `paddle_max`   | `int`   | per game      | Override the range of paddle resistance values used by paddle games.                                                                               |
+| `sound_obs`                  | `bool`  | `false`       | Record the audio of each frame so that it can be read with `getAudio`.                                                                             |
+| `display_screen`             | `bool`  | `false`       | Display the screen in a window (requires SDL support).                                                                                             |
+| `sound`                      | `bool`  | `false`       | Play the game audio (requires SDL support).                                                                                                        |
+| `record_screen_dir`          | `str`   | `""`          | Directory to save every frame to as a PNG, see [visualization](visualization.md).                                                                  |
+| `record_sound_filename`      | `str`   | `""`          | File to save the audio to as a WAV (requires `sound`), see [visualization](visualization.md).                                                      |
+| `system_random_seed`         | `int`   | `-1`          | Seed for the emulator’s internal randomness (console timer on each reset, power-on RAM, some cartridges’ RAM). `-1` derives it from `random_seed`. |
 
 ## References
 

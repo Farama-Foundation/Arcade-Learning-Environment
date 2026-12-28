@@ -630,6 +630,11 @@
 <section id="seeding-and-partial-resets">
 <h2>Seeding and Partial Resets<a class="headerlink" href="#seeding-and-partial-resets" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">reset</span></code> accepts either an integer seed, which seeds the sub-environments with consecutive values starting at <code class="docutils literal notranslate"><span class="pre">seed</span></code>, or a NumPy array with one seed per sub-environment being reset.</p>
+<p>Each seed becomes that sub-environment’s <code class="docutils literal notranslate"><span class="pre">random_seed</span></code>, from which ALE also derives its <code class="docutils literal notranslate"><span class="pre">system_random_seed</span></code> (see the <a class="reference internal" href="../env-spec/#settings"><span class="std std-ref">settings</span></a>).
+It therefore determines both the sticky actions and the emulator’s own randomness, so differently seeded sub-environments go through different start states.
+<code class="docutils literal notranslate"><span class="pre">AtariEnv</span></code> uses its seed in the same way, so with <code class="docutils literal notranslate"><span class="pre">noop_max=0</span></code> (the number of no-ops is drawn differently) and <code class="docutils literal notranslate"><span class="pre">reset_pool_size=0</span></code>,
+a sub-environment matches an <code class="docutils literal notranslate"><span class="pre">AtariEnv</span></code> with the <code class="docutils literal notranslate"><span class="pre">AtariPreprocessing</span></code> and <code class="docutils literal notranslate"><span class="pre">FrameStackObservation</span></code> wrappers that is given the same seed.
+Unseeded environments draw their randomness from the operating system.</p>
 <p>Individual sub-environments can be reset with the <code class="docutils literal notranslate"><span class="pre">reset_mask</span></code> option, a boolean array of shape <code class="docutils literal notranslate"><span class="pre">(num_envs,)</span></code>. Sub-environments that are masked out are left untouched and report their current observation and info. Partial resets require <code class="docutils literal notranslate"><span class="pre">batch_size</span> <span class="pre">==</span> <span class="pre">num_envs</span></code> and a preceding full reset.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
@@ -725,7 +730,8 @@ so the info includes <code class="docutils literal notranslate"><span class="pre
 <code class="docutils literal notranslate"><span class="pre">reset_pool_size</span></code> start states are therefore split evenly between the sub-environments (at least one each).
 Each sub-environment emulates its share of resets for real, keeps a snapshot of each start state,
 and on later resets restores one of its own snapshots, picked uniformly at random, instead.
-Snapshots are not shared between sub-environments, so the total number of distinct start states is the same whatever <code class="docutils literal notranslate"><span class="pre">num_envs</span></code> is.</p>
+Snapshots are not shared between sub-environments, and differently seeded sub-environments capture different start states,
+so the diversity of the pool as a whole does not depend on <code class="docutils literal notranslate"><span class="pre">num_envs</span></code>.</p>
 <p>The pool size does not change the steady-state steps per second, because a draw costs the same however many snapshots there are.
 A larger pool gives more distinct start states, but each sub-environment emulates more resets before it reaches the steady state,
 and fewer sub-environments means a larger share each (with the default of 256, a single environment emulates its first 256 resets).

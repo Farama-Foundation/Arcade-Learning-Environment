@@ -639,7 +639,7 @@ to clearly report the method used in their experiments.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">random_seed</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">int</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">-1</span></code></p></td>
-<td><p>Seed for the environment’s random number generator (sticky actions, etc.). <code class="docutils literal notranslate"><span class="pre">-1</span></code> seeds from the current time.</p></td>
+<td><p>Seed for the environment’s random number generator (sticky actions, etc.). <code class="docutils literal notranslate"><span class="pre">-1</span></code> draws a random seed.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">repeat_action_probability</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">float</span></code></p></td>
@@ -703,8 +703,8 @@ to clearly report the method used in their experiments.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">system_random_seed</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">int</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">4753849</span></code></p></td>
-<td><p>Seed for the emulator’s internal randomness; fixed by default for full determinism.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">-1</span></code></p></td>
+<td><p>Seed for the emulator’s internal randomness (console timer on each reset, power-on RAM, some cartridges’ RAM). <code class="docutils literal notranslate"><span class="pre">-1</span></code> derives it from <code class="docutils literal notranslate"><span class="pre">random_seed</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
