@@ -81,7 +81,7 @@ The C++ and Python interfaces are configured with `setBool`, `setInt`, `setFloat
 
 | Key                          | Type    | Default        | Description                                                                                                                     |
 |------------------------------|---------|----------------|---------------------------------------------------------------------------------------------------------------------------------|
-| `random_seed`                | `int`   | `-1`           | Seed for the environment's random number generator (sticky actions, etc.). `-1` seeds from the current time.                     |
+| `random_seed`                | `int`   | `-1`           | Seed for the environment's random number generator (sticky actions, etc.). `-1` draws a random seed.                            |
 | `repeat_action_probability`  | `float` | `0.25`         | Probability of repeating the previous action instead of the chosen one (sticky actions), see above.                             |
 | `frame_skip`                 | `int`   | `1`            | Number of frames each call to `act` emulates with the same action; the rewards are summed.                                      |
 | `max_num_frames_per_episode` | `int`   | `0`            | Truncate the episode after this many frames; `0` disables the limit.                                                            |
@@ -94,7 +94,7 @@ The C++ and Python interfaces are configured with `setBool`, `setInt`, `setFloat
 | `sound`                      | `bool`  | `false`        | Play the game audio (requires SDL support).                                                                                     |
 | `record_screen_dir`          | `str`   | `""`           | Directory to save every frame to as a PNG, see [visualization](visualization.md).                                               |
 | `record_sound_filename`      | `str`   | `""`           | File to save the audio to as a WAV (requires `sound`), see [visualization](visualization.md).                                   |
-| `system_random_seed`         | `int`   | `4753849`      | Seed for the emulator's internal randomness; fixed by default for full determinism.                                              |
+| `system_random_seed`         | `int`   | `-1`           | Seed for the emulator's internal randomness (console timer on each reset, power-on RAM, some cartridges' RAM). `-1` derives it from `random_seed`. |
 
 
 ## References

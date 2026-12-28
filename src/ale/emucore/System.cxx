@@ -18,7 +18,9 @@
 
 #include <cassert>
 #include <iostream>
+#include <random>
 
+#include "ale/common/Log.hpp"
 #include "ale/emucore/Device.hxx"
 #include "ale/emucore/M6502.hxx"
 #include "ale/emucore/TIA.hxx"
@@ -30,6 +32,31 @@
 namespace ale {
 namespace stella {
 
+namespace {
+
+// Seed for the system's RNG. By default it is derived from random_seed, so that
+// differently seeded environments don't all replay the same sequence of start
+// states, and without a random_seed it is drawn at random.
+uint32_t systemSeed(Settings& settings)
+{
+  int32_t systemRandomSeed = settings.getInt("system_random_seed");
+  if(systemRandomSeed != -1)
+    return static_cast<uint32_t>(systemRandomSeed);
+
+  int32_t randomSeed = settings.getInt("random_seed");
+  if(randomSeed == -1)
+    return std::random_device{}();
+
+  // Murmur3's 32-bit finalizer, as random_seed also seeds the environment's RNG
+  // and both are MT19937: using it unmixed would give two identical streams.
+  uint32_t z = static_cast<uint32_t>(randomSeed) + 0x9e3779b9u;
+  z = (z ^ (z >> 16)) * 0x85ebca6bu;
+  z = (z ^ (z >> 13)) * 0xc2b2ae35u;
+  return z ^ (z >> 16);
+}
+
+}  // namespace
+
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 System::System(Settings& settings)
   : myNumberOfDevices(0),
@@ -38,9 +65,9 @@ System::System(Settings& settings)
     myCycles(0),
     myDataBusState(0)
 {
-  // Seed RNG with fixed seed to enable full determinism
-  int32_t emulatorSeed = settings.getInt("system_random_seed");
+  uint32_t emulatorSeed = systemSeed(settings);
   myRandom.seed(emulatorSeed);
+  Logger::Info << "System random seed is " << emulatorSeed << std::endl;
 
   // Allocate page table
   myPageAccessTable = new PageAccess[myNumberOfPages];

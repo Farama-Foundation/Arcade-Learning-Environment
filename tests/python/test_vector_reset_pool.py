@@ -180,10 +180,10 @@ def test_sub_envs_start_from_different_states(reset_pool_size):
     """Differently seeded sub-environments do not replay one start-state sequence.
 
     The emulator RNG behind start-state variation (the RIOT timer, power-on RAM)
-    is seeded from ``system_random_seed``, not ``random_seed``. If the vector env
-    left it at ALE's constant default, every sub-environment would produce the
-    same start state at each reset, and with one pool entry per env (``POOL_SIZE``
-    envs, ``POOL_SIZE`` total) the whole batch would replay a single state.
+    is seeded from ``system_random_seed``, which ALE derives from ``random_seed``.
+    If it were a constant, every sub-environment would produce the same start state
+    at each reset, and with one pool entry per env (``POOL_SIZE`` envs, ``POOL_SIZE``
+    total) the whole batch would replay a single state.
     """
     signatures, _ = rollout_envs(
         "solaris",

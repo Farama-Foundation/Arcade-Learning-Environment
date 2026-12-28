@@ -93,6 +93,49 @@ def assert_gym_ale_rollout_equivalence(
     ale_envs.close()
 
 
+@pytest.mark.parametrize("env_id", ["ALE/Breakout-v5", "ALE/Solaris-v5"])
+@pytest.mark.parametrize("num_envs", [1, 3])
+@pytest.mark.parametrize("repeat_action_probability", [0.0, 0.25])
+def test_seeded_equivalence_over_episodes(
+    env_id, num_envs, repeat_action_probability, max_frames=200
+):
+    """The same seed gives the same start states and sticky actions as ``AtariEnv``.
+
+    Solaris's start state depends on the emulator's RNG and Breakout's does not. The
+    episodes are short so that the rollout also compares the start states of autoresets.
+    """
+    gym_envs = gym.vector.SyncVectorEnv(
+        [
+            lambda: gym.wrappers.FrameStackObservation(
+                gym.wrappers.AtariPreprocessing(
+                    gym.make(
+                        env_id,
+                        frameskip=1,
+                        repeat_action_probability=repeat_action_probability,
+                        max_num_frames_per_episode=max_frames,
+                    ),
+                    noop_max=0,
+                ),
+                stack_size=4,
+                padding_type="zero",
+            )
+            for _ in range(num_envs)
+        ],
+    )
+    ale_envs = gym.make_vec(
+        env_id,
+        num_envs,
+        noop_max=0,
+        use_fire_reset=False,
+        reward_clipping=False,
+        repeat_action_probability=repeat_action_probability,
+        max_num_frames_per_episode=max_frames,
+        reset_pool_size=0,
+    )
+
+    assert_gym_ale_rollout_equivalence(gym_envs, ale_envs, rollout_length=500)
+
+
 @pytest.mark.parametrize("env_id", ["ALE/Breakout-v5"])
 # @pytest.mark.parametrize(
 #     "env_id", [env_id for env_id in gym.registry if "ALE/" in env_id]

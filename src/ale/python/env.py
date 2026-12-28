@@ -203,11 +203,20 @@ class AtariEnv(gymnasium.Env, utils.EzPickle):
             )
 
     def seed_game(self, seed: int | None = None) -> tuple[int, int]:
-        """Seeds the internal and ALE RNG."""
+        """Seeds the internal and ALE RNG.
+
+        ALE is given ``seed`` itself, as ``AtariVectorEnv`` does for its sub-environments,
+        so that the same seed gives the same start states and sticky actions in both.
+        """
         ss = np.random.SeedSequence(seed)
-        np_seed, ale_seed = ss.generate_state(n_words=2)
-        self._np_random, seed = seeding.np_random(int(np_seed))
-        self.ale.setInt("random_seed", np.int32(ale_seed))
+        np_seed, ale_seed = (int(word) for word in ss.generate_state(n_words=2))
+        if seed is not None:
+            ale_seed = int(seed)
+        # ALE's seed is a non-negative int32
+        ale_seed &= 0x7FFFFFFF
+
+        self._np_random, _ = seeding.np_random(np_seed)
+        self.ale.setInt("random_seed", ale_seed)
         return np_seed, ale_seed
 
     def load_game(self) -> None:
