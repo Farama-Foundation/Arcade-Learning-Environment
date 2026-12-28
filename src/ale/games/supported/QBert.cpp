@@ -48,8 +48,9 @@ void QBertSettings::step(const System& system) {
   m_terminal =
       (lives_value == 0xFE) || (lives_value == 0x02 && m_last_lives == -1);
 
-  // Convert char into a signed integer
-  int livesAsChar = static_cast<char>(lives_value);
+  // Read the lives byte as signed (0xFF is -1). Plain char is unsigned on some
+  // platforms (e.g. Linux aarch64), where -1 would never match.
+  int livesAsChar = static_cast<signed char>(lives_value);
 
   if (m_last_lives - 1 == livesAsChar)
     m_lives--;
