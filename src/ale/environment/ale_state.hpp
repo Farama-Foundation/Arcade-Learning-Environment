@@ -20,6 +20,8 @@
 
 #include <string>
 #include <optional>
+#include <array>
+#include <limits>
 
 #include "ale/common/Constants.h"
 #include "ale/emucore/OSystem.hxx"
@@ -60,15 +62,11 @@ class ALEState {
   //Apply the special select action
   void pressSelect(stella::Event* event);
 
-  /** Applies paddle continuous actions. This actually modifies the game state
-   * by updating the paddle resistances. */
-  void applyActionPaddles(stella::Event* event,
-                          int player_a_action, float paddle_a_strength,
-                          int player_b_action, float paddle_b_strength);
+  /** Moves and fires one player's paddle. This modifies the state's paddle position. */
+  void applyPaddle(stella::Event* event, int player, int action, float strength);
 
-  /** Sets the joystick events. No effect until the emulator is run forward. */
-  void applyActionJoysticks(stella::Event* event,
-                            int player_a_action, int player_b_action);
+  /** Holds one player's joystick switches. No effect until the emulator is run forward. */
+  void applyJoystick(stella::Event* event, int player, int action);
 
   void incrementFrame(int steps = 1);
 
@@ -95,7 +93,31 @@ class ALEState {
   //Get the current mode we are in.
   game_mode_t getCurrentMode() const { return m_mode; }
 
+  //Save the number of players in the current mode.
+  void setNumActivePlayers(int value) { m_num_players = value; }
+
+  //Get the number of players in the current mode.
+  int getNumActivePlayers() const { return m_num_players; }
+
+  // Records that a game of the current mode is starting. A mode change only
+  // takes effect at reset, so until then the game being played can have a
+  // different number of players from the current mode.
+  void startGame() {
+    m_num_started_players = m_num_players;
+    m_start_lives.fill(std::numeric_limits<int>::min());
+  }
+
+  //Get the number of players in the game being played.
+  int getNumStartedPlayers() const { return m_num_started_players; }
+
+  // The lives each player started a multiplayer game with.
+  void setStartLives(int player, int lives) { m_start_lives[player] = lives; }
+  int getStartLives(int player) const { return m_start_lives[player]; }
+
   std::string serialize();
+
+  /** Reset key presses */
+  void resetKeys(stella::Event* event);
 
  protected:
   // Let StellaEnvironment access these methods: they are needed for emulation purposes
@@ -110,17 +132,15 @@ class ALEState {
    *  the emulator. The RNG can optionally be included in the state. */
   ALEState save(stella::OSystem* osystem, RomSettings* settings, std::optional<stella::Random*> rng, std::string md5);
 
-  /** Reset key presses */
-  void resetKeys(stella::Event* event);
+  /** Puts paddles 2 and 3, which only multiplayer modes drive, back to their
+   *  power-on state (resistance 0, as the Event constructor sets it). */
+  void releaseMultiplayerPaddles(stella::Event* event);
 
-  /** Sets the paddle to a given position */
-  void setPaddles(stella::Event* event, int left, int right);
+  /** Sets a single paddle to a given position (for multiplayer support) */
+  void setPaddle(stella::Event* event, int paddle_val, int paddle_num);
 
   /** Set the paddle min/max values */
   void setPaddleLimits(int paddle_min_val, int paddle_max_val);
-
-  /** Updates the paddle position by a delta amount. */
-  void updatePaddlePositions(stella::Event* event, int delta_x, int delta_y);
 
   /** Calculates the Paddle resistance, based on the given x val */
   int calcPaddleResistance(int x_val);
@@ -129,8 +149,7 @@ class ALEState {
   void setDifficultySwitches(stella::Event* event, unsigned int value);
 
  private:
-  int m_left_paddle;               // Current value for the left-paddle
-  int m_right_paddle;              // Current value for the right-paddle
+  int m_paddle[4];                 // Current value for the paddles
 
   int m_paddle_min;                // Minimum value for paddle
   int m_paddle_max;                // Maximum value for paddle
@@ -142,6 +161,9 @@ class ALEState {
 
   game_mode_t m_mode;              // The current mode we are in
   difficulty_t m_difficulty;       // The current difficulty we are in
+  int m_num_players;               // The number of players in the current mode
+  int m_num_started_players;       // The number of players in the game being played
+  std::array<int, 4> m_start_lives; // Lives at the start of a multiplayer game
 };
 
 }  // namespace ale

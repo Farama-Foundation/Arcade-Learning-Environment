@@ -75,6 +75,8 @@ to clearly report the method used in their experiments.
 
 ALE 0.6.0 introduced modes and difficulties, which can be set using the methods `setMode` and `setDifficulty`. These introduce a whole range of new environments. For more details, see [Machado et al. 2018](#ref-1).
 
+Some games also have modes for two to four players; `getAvailableModes()` lists only the single-player modes. See [multi-agent environments](multi-agent-environments.md#ale-multiplayer-interface) for how to play them.
+
 ## Settings
 
 The C++ and Python interfaces are configured with `setBool`, `setInt`, `setFloat` and `setString` (with matching getters). Most settings are read when a ROM is loaded, so set them **before** calling `loadROM`.
