@@ -43,6 +43,7 @@ class BackgammonSettings : public RomSettings {
   bool isTerminal() const override;
 
   reward_t getReward() const override;
+  reward_t getPlayerReward(int player) const override;
 
   const char* rom() const override { return "backgammon"; }
 
@@ -62,6 +63,7 @@ class BackgammonSettings : public RomSettings {
   int lives() override { return isTerminal() ? 0 : 1; }
 
   ModeVect getAvailableModes() override;
+  ModeVect getMultiplayerModes(int num_players) override;
 
   void setMode(game_mode_t, stella::System& system,
                std::unique_ptr<StellaEnvironmentWrapper> environment) override;

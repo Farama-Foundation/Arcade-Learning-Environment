@@ -39,6 +39,25 @@ class EntombedSettings : public RomSettings {
   bool isTerminal() const override;
 
   reward_t getReward() const override;
+  reward_t getPlayerReward(int player) const override;
+
+  // Keep the historic single-player convention (1 while running) in
+  // single-player mode; report the actual life counters in two-player
+  // modes.
+  int lives() override {
+    return is_two_player ? lives_p1 : RomSettings::lives();
+  }
+  int getPlayerLives(int player) override {
+    return player == 0 ? lives() : lives_p2;
+  }
+
+  // returns a list of mode that the game can be played in
+  ModeVect getAvailableModes() override;
+  ModeVect getMultiplayerModes(int num_players) override;
+
+  // set the mode of the game
+  void setMode(game_mode_t m, stella::System& system,
+               std::unique_ptr<StellaEnvironmentWrapper> environment) override;
 
   const char* rom() const override { return "entombed"; }
 
@@ -55,6 +74,15 @@ class EntombedSettings : public RomSettings {
 
   void loadState(stella::Deserializer& ser) override;
 
+
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+
+  void saveMultiplayerState(stella::Serializer& ser) override;
+
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+
+  void resetMultiplayerState() override;
+
   DifficultyVect getAvailableDifficulties() override;
 
   ActionVect getStartingActions() override;
@@ -63,6 +91,11 @@ class EntombedSettings : public RomSettings {
   bool m_terminal;
   reward_t m_reward;
   int m_score;
+  int lives_p1;
+  int lives_p2;
+  int cur_depth;
+  bool is_two_player = false;
+  bool is_cooperative = false;
 };
 
 }  // namespace ale

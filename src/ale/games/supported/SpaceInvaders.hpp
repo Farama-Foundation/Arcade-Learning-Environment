@@ -45,6 +45,7 @@ class SpaceInvadersSettings : public RomSettings {
 
   // get the most recently observed reward
   reward_t getReward() const override;
+  reward_t getPlayerReward(int player) const override;
 
   // the rom-name
   const char* rom() const override { return "space_invaders"; }
@@ -70,11 +71,17 @@ class SpaceInvadersSettings : public RomSettings {
   // loads the state of the rom settings
   void loadState(stella::Deserializer& ser) override;
 
+  // Multiplayer-only state (see RomSettings::saveMultiplayerState)
+  void saveMultiplayerState(stella::Serializer& ser) override;
+  void loadMultiplayerState(stella::Deserializer& ser) override;
+  void resetMultiplayerState() override;
+
   int lives() override { return isTerminal() ? 0 : m_lives; }
 
   // returns a list of mode that the game can be played in
   // in this game, there are 16 available modes
   ModeVect getAvailableModes() override;
+  ModeVect getMultiplayerModes(int num_players) override;
 
   // set the mode of the game
   // the given mode must be one returned by the previous function
@@ -90,6 +97,8 @@ class SpaceInvadersSettings : public RomSettings {
   reward_t m_reward;
   reward_t m_score;
   int m_lives;
+  reward_t m_reward_p2;
+  reward_t m_score_p2;
 
   static ActionVect actions;
 };

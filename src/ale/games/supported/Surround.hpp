@@ -47,6 +47,7 @@ class SurroundSettings : public RomSettings {
 
   // get the most recently observed reward
   reward_t getReward() const override;
+  reward_t getPlayerReward(int player) const override;
 
   // the rom-name
   const char* rom() const override { return "surround"; }
@@ -70,6 +71,7 @@ class SurroundSettings : public RomSettings {
   void loadState(stella::Deserializer& ser) override;
 
   ModeVect getAvailableModes() override;
+  ModeVect getMultiplayerModes(int num_players) override;
 
   void setMode(game_mode_t m, stella::System& system,
                std::unique_ptr<StellaEnvironmentWrapper> environment) override;
