@@ -1,0 +1,28 @@
+name: Test wheel
+description: Install a wheel from ./wheelhouse into a clean virtual environment and run pytest
+
+inputs:
+  python-version:
+    description: Python version to test, e.g. 3.11
+    required: true
+  requirements:
+    description: Extra pip requirements, resolved together with the wheel
+    default: ""
+  pytest-args:
+    description: Extra pytest arguments
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+        allow-prereleases: true
+
+    - shell: bash
+      env:
+        PYTHON_VERSION: ${{ inputs.python-version }}
+        REQUIREMENTS: ${{ inputs.requirements }}
+        PYTEST_ARGS: ${{ inputs.pytest-args }}
+      run: .github/actions/test-wheel/test.sh

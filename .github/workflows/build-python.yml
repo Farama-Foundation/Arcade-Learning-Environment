@@ -1,8 +1,12 @@
-# this file includes 4 stages
-# 1. pre-commit - runs pre-commit using `.pre-commit-config.yaml`
-# 2. build-scratch - (if pre-commit pass) then we build the project from scratch (single python versions) and pytest
-# 3. build-wheels - (if pre-commit pass) then we build all the wheels for all valid versions
-# 4. test-wheels - (if build-scratch and build-wheel passes) then we install wheel and run pytest for all python versions
+# Stages:
+# 1. pre-commit, and plan - decide what this event needs to run
+# 2. build-scratch - build from source with pip and run pytest
+#    build-wheels - build the wheels, then test them on the same runner. Testing in a
+#    separate job would wait for a runner twice, which on macOS can take hours.
+# 3. ci-passed - the single status check to require for merging
+#
+# Pull requests build and test the oldest and newest Python on every platform. Pushes to
+# main and tags cover every supported version.
 
 name: CI
 on:
@@ -13,7 +17,14 @@ on:
         description: 'Run the build with tmate debugging enabled (https://github.com/marketplace/actions/debugging-with-tmate)'
         required: false
         default: false
+      full_matrix:
+        type: boolean
+        description: 'Test every Python version, as on main, instead of the pull request subset'
+        required: false
+        default: false
   push:
+    branches: [main]
+    tags: ['**']
     paths-ignore:
       - "docs/**"
   pull_request:
@@ -23,7 +34,50 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A new push to a pull request replaces its unfinished run. Other events never share a group.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      native: ${{ steps.changes.outputs.native }}
+      full: ${{ steps.matrix.outputs.full }}
+      pythons: ${{ steps.matrix.outputs.pythons }}
+      cibw-build: ${{ steps.matrix.outputs.cibw-build }}
+      source-builds: ${{ steps.matrix.outputs.source-builds }}
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 2
+    - id: changes
+      uses: ./.github/actions/detect-native-changes
+    - id: matrix
+      env:
+        FULL: ${{ github.event_name == 'push' || inputs.full_matrix == true }}
+      run: |
+        # NVIDIA has no CUDA 12.6 packages for ubuntu-26.04 (ubuntu-latest)
+        linux='{"runs-on": "ubuntu-24.04", "python": "3.12", "triplet": "x64-linux-mixed"}'
+        windows='{"runs-on": "windows-latest", "python": "3.12", "triplet": "x64-windows-mixed"}'
+        macos='{"runs-on": "macos-latest", "python": "3.12", "triplet": "arm64-osx-mixed"}'
+        if [[ "$FULL" == "true" ]]; then
+          pythons='["3.11", "3.12", "3.13", "3.14", "3.15"]'
+          cibw_build='*'
+          source_builds="[$linux, $windows, $macos]"
+        else
+          pythons='["3.11", "3.15"]'
+          cibw_build='cp311-* cp315-*'
+          source_builds="[$linux]"
+        fi
+        {
+          echo "full=$FULL"
+          echo "pythons=$pythons"
+          echo "cibw-build=$cibw_build"
+          echo "source-builds=$source_builds"
+        } | tee -a "$GITHUB_OUTPUT"
+
   pre-commit:
     runs-on: ubuntu-latest
     steps:
@@ -35,26 +89,16 @@ jobs:
 
   build-scratch:
     name: "${{ matrix.runs-on }} • py${{ matrix.python }}"
-    needs: pre-commit
+    needs: [pre-commit, plan]
+    if: needs.plan.outputs.native == 'true'
     defaults:
       run:
         shell: bash
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # To minimise the computational resources, we only use a single python version and the final test-wheels for all python versions
-          - runs-on: ubuntu-24.04  # NVIDIA has no CUDA 12.6 packages for ubuntu-26.04 (ubuntu-latest)
-            python: '3.12'
-            triplet: x64-linux-mixed
-
-          - runs-on: windows-latest
-            python: '3.12'
-            triplet: x64-windows-mixed
-
-          - runs-on: macos-latest
-            python: '3.12'
-            triplet: arm64-osx-mixed
+        # Pull requests only build from source on Linux; build-wheels covers the other platforms.
+        include: ${{ fromJSON(needs.plan.outputs.source-builds) }}
 
     env:
       VCPKG_DEFAULT_TRIPLET: ${{ matrix.triplet }}
@@ -94,7 +138,8 @@ jobs:
 
   build-wheels:
     name: "${{ matrix.runs-on }} • ${{ matrix.arch }}"
-    needs: pre-commit
+    needs: [pre-commit, plan]
+    if: needs.plan.outputs.native == 'true'
     defaults:
       run:
         shell: bash
@@ -145,9 +190,11 @@ jobs:
         run: ./scripts/download_unpack_roms.sh
 
       - name: Build wheels
+        id: wheels
         uses: pypa/cibuildwheel@v4.4
         env:
           CIBW_ARCHS: "${{ matrix.arch }}"
+          CIBW_BUILD: "${{ needs.plan.outputs.cibw-build }}"
 
       - name: Upload wheels
         uses: actions/upload-artifact@v7
@@ -155,160 +202,64 @@ jobs:
           name: wheels-${{ runner.os }}-${{ matrix.arch }}
           path: ./wheelhouse/*.whl
 
-  test-wheels:
-    name: Test wheels
-    needs: [build-wheels, build-scratch]
+      # Every version is tested even if an earlier one fails.
+      - name: Test Python 3.11
+        if: ${{ !cancelled() && steps.wheels.outcome == 'success' && contains(fromJSON(needs.plan.outputs.pythons), '3.11') }}
+        uses: ./.github/actions/test-wheel
+        with:
+          python-version: '3.11'
 
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # example wheel names (if the wheel names change, look at the `ls wheels/` for the new names)
-          # ale_py-0.x.x-cp311-cp311-macosx_13_0_arm64.whl
-          # ale_py-0.x.x-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
-          # ale_py-0.x.x-cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl
-          # ale_py-0.x.x-cp311-cp311-win_amd64.whl
-          - runs-on: ubuntu-latest
-            python: '3.11'
-            wheel-name: 'cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64'
-            arch: 'x86_64'
-#          - runs-on: ubuntu-latest
-#            python: '3.12'
-#            wheel-name: 'cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64'
-#            arch: 'x86_64'
-          - runs-on: ubuntu-latest
-            python: '3.13'
-            wheel-name: 'cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64'
-            arch: 'x86_64'
-          - runs-on: ubuntu-latest
-            python: '3.14'
-            wheel-name: 'cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64'
-            arch: 'x86_64'
-          - runs-on: ubuntu-latest
-            python: '3.15'
-            wheel-name: 'cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64'
-            arch: 'x86_64'
+      - name: Test Python 3.12
+        if: ${{ !cancelled() && steps.wheels.outcome == 'success' && contains(fromJSON(needs.plan.outputs.pythons), '3.12') }}
+        uses: ./.github/actions/test-wheel
+        with:
+          python-version: '3.12'
 
-          - runs-on: ubuntu-24.04-arm
-            python: '3.11'
-            wheel-name: 'cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64'
-            arch: 'aarch64'
-#          - runs-on: ubuntu-24.04-arm
-#            python: '3.12'
-#            wheel-name: 'cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64'
-#            arch: 'aarch64'
-          - runs-on: ubuntu-24.04-arm
-            python: '3.13'
-            wheel-name: 'cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64'
-            arch: 'aarch64'
-          - runs-on: ubuntu-24.04-arm
-            python: '3.14'
-            wheel-name: 'cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64'
-            arch: 'aarch64'
-          - runs-on: ubuntu-24.04-arm
-            python: '3.15'
-            wheel-name: 'cp315-cp315-manylinux_2_27_aarch64.manylinux_2_28_aarch64'
-            arch: 'aarch64'
+      - name: Test Python 3.13
+        if: ${{ !cancelled() && steps.wheels.outcome == 'success' && contains(fromJSON(needs.plan.outputs.pythons), '3.13') }}
+        uses: ./.github/actions/test-wheel
+        with:
+          python-version: '3.13'
 
-          - runs-on: windows-latest
-            python: '3.11'
-            wheel-name: 'cp311-cp311-win_amd64'
-            arch: AMD64
-#          - runs-on: windows-latest
-#            python: '3.12'
-#            wheel-name: 'cp312-cp312-win_amd64'
-#            arch: AMD64
-          - runs-on: windows-latest
-            python: '3.13'
-            wheel-name: 'cp313-cp313-win_amd64'
-            arch: AMD64
-          - runs-on: windows-latest
-            python: '3.14'
-            wheel-name: 'cp314-cp314-win_amd64'
-            arch: AMD64
-          - runs-on: windows-latest
-            python: '3.15'
-            wheel-name: 'cp315-cp315-win_amd64'
-            arch: AMD64
+      - name: Test Python 3.14
+        if: ${{ !cancelled() && steps.wheels.outcome == 'success' && contains(fromJSON(needs.plan.outputs.pythons), '3.14') }}
+        uses: ./.github/actions/test-wheel
+        with:
+          python-version: '3.14'
 
-          - runs-on: macos-latest
-            python: '3.11'
-            wheel-name: 'cp311-cp311-macosx_13_0_arm64'
-            arch: arm64
-#          - runs-on: macos-latest
-#            python: '3.12'
-#            wheel-name: 'cp312-cp312-macosx_13_0_arm64'
-#            arch: arm64
-          - runs-on: macos-latest
-            python: '3.13'
-            wheel-name: 'cp313-cp313-macosx_13_0_arm64'
-            arch: arm64
-          - runs-on: macos-latest
-            python: '3.14'
-            wheel-name: 'cp314-cp314-macosx_13_0_arm64'
-            arch: arm64
-          - runs-on: macos-latest
-            python: '3.15'
-            wheel-name: 'cp315-cp315-macosx_13_0_arm64'
-            arch: arm64
+      - name: Test Python 3.15
+        if: ${{ !cancelled() && steps.wheels.outcome == 'success' && contains(fromJSON(needs.plan.outputs.pythons), '3.15') }}
+        uses: ./.github/actions/test-wheel
+        with:
+          python-version: '3.15'
 
-    runs-on: ${{ matrix.runs-on }}
+      # The oldest supported NumPy. Pull requests only check it on x86-64 Linux.
+      - name: Test NumPy 2.0
+        if: >-
+          ${{ !cancelled() && steps.wheels.outcome == 'success' && runner.os != 'Windows' &&
+          (needs.plan.outputs.full == 'true' || matrix.arch == 'x86_64') }}
+        uses: ./.github/actions/test-wheel
+        with:
+          python-version: '3.11'
+          requirements: 'numpy==2.0.0'
+          pytest-args: '--ignore=tests/python/test_atari_vector_xla.py'
 
+  ci-passed:
+    name: CI passed
+    needs: [pre-commit, plan, build-scratch, build-wheels]
+    # Must run even when a job above fails: a skipped check counts as passing.
+    if: always()
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python }}
-          allow-prereleases: true
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: wheels-${{ runner.os }}-${{ matrix.arch }}
-
-      - run: ls
-
-      - name: Install ALE wheel
-        # wildcarding doesn't work for some reason, therefore, update the project version here
-        run: python -m pip install "ale_py-0.12.1-${{ matrix.wheel-name }}.whl[test]"
-
-      - name: Test
-        run: python -m pytest
-
-  test-numpy-2-0:
-    name: Test NumPy 2.0
-    needs: [build-wheels, build-scratch]
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runs-on: ubuntu-latest
-            wheel-name: 'cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64'
-            arch: 'x86_64'
-          - runs-on: ubuntu-24.04-arm
-            wheel-name: 'cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64'
-            arch: 'aarch64'
-          - runs-on: macos-latest
-            wheel-name: 'cp311-cp311-macosx_13_0_arm64'
-            arch: arm64
-
-    runs-on: ${{ matrix.runs-on }}
-
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: wheels-${{ runner.os }}-${{ matrix.arch }}
-
-      - run: ls
-
-      - name: Install ALE wheel
-        # wildcarding doesn't work for some reason, therefore, update the project version here
-        run: python -m pip install "ale_py-0.12.1-${{ matrix.wheel-name }}.whl[test]" "numpy==2.0.0"
-
-      - name: Test
-        run: python -m pytest --ignore=tests/python/test_atari_vector_xla.py
+    - name: Check results
+      env:
+        NEEDS: ${{ toJSON(needs) }}
+      run: |
+        # Builds may only be skipped when the pull request has no native changes.
+        jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+        jq -e '
+          (.plan.outputs.native == "false") as $skip_ok
+          | to_entries
+          | all(.value.result == "success"
+                or ($skip_ok and .value.result == "skipped" and (.key | startswith("build-"))))
+        ' <<< "$NEEDS"
