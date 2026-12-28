@@ -99,6 +99,8 @@ def test_gym_rejects_multiplayer_modes():
     """AtariEnv is single-agent, so multiplayer modes must error on construction."""
     with pytest.raises(RuntimeError, match="multiplayer mode"):
         AtariEnv(game="pong", mode=3)
+    with pytest.raises(RuntimeError, match="no single-player modes"):
+        AtariEnv(game="combat")
     with pytest.raises(RuntimeError, match="Invalid game mode"):
         AtariEnv(game="pong", mode=99)
     AtariEnv(game="pong", mode=1).close()

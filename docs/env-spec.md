@@ -96,6 +96,7 @@ The C++ and Python interfaces are configured with `setBool`, `setInt`, `setFloat
 | `sound`                      | `bool`  | `false`        | Play the game audio (requires SDL support).                                                                                     |
 | `record_screen_dir`          | `str`   | `""`           | Directory to save every frame to as a PNG, see [visualization](visualization.md).                                               |
 | `record_sound_filename`      | `str`   | `""`           | File to save the audio to as a WAV (requires `sound`), see [visualization](visualization.md).                                   |
+| `max_turn_time`              | `int`   | `-1`           | In the turn-based two-player modes of Double Dunk, Othello, Tennis and Video Checkers, the frames a player may stall before being penalised; `-1` uses each game's default. |
 | `system_random_seed`         | `int`   | `4753849`      | Seed for the emulator's internal randomness; fixed by default for full determinism.                                              |
 
 
