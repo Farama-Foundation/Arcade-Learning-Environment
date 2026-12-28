@@ -10,6 +10,7 @@
  * *****************************************************************************
  */
 
+#include <algorithm>
 #include "ale/environment/ale_state.hpp"
 
 #include <cassert>
@@ -31,35 +32,74 @@ using namespace stella;   // System, Event, Deserializer, Serializer, Random
 
 /** Default constructor - loads settings from system */
 ALEState::ALEState()
-    : m_left_paddle(PADDLE_DEFAULT_VALUE),
-      m_right_paddle(PADDLE_DEFAULT_VALUE),
-      m_paddle_min(PADDLE_MIN),
+    : m_paddle_min(PADDLE_MIN),
       m_paddle_max(PADDLE_MAX),
       m_frame_number(0),
       m_episode_frame_number(0),
       m_mode(0),
-      m_difficulty(0) {}
+      m_difficulty(0),
+      m_num_players(1) {
+        startGame();
+        for (int i = 0; i < 4; i++) {
+          m_paddle[i] = PADDLE_DEFAULT_VALUE;
+        }
+      }
 
 ALEState::ALEState(const ALEState& rhs, const std::string& serialized)
-    : m_left_paddle(rhs.m_left_paddle),
-      m_right_paddle(rhs.m_right_paddle),
-      m_paddle_min(rhs.m_paddle_min),
+    : m_paddle_min(rhs.m_paddle_min),
       m_paddle_max(rhs.m_paddle_max),
       m_frame_number(rhs.m_frame_number),
       m_episode_frame_number(rhs.m_episode_frame_number),
       m_serialized_state(serialized),
       m_mode(rhs.m_mode),
-      m_difficulty(rhs.m_difficulty) {}
+      m_difficulty(rhs.m_difficulty),
+      m_num_players(rhs.m_num_players),
+      m_num_started_players(rhs.m_num_started_players),
+      m_start_lives(rhs.m_start_lives) {
+        for (int i = 0; i < 4; i++) {
+          m_paddle[i] = rhs.m_paddle[i];
+        }
+      }
+
+// Sentinel marking the multiplayer (v2) serialization format. Negative so it
+// can never collide with the first field of the legacy format, which was a
+// (positive) paddle position.
+static constexpr int kStateFormatV2 = -0x0A1E0002;
 
 ALEState::ALEState(const std::string& serialized) {
   Deserializer des(serialized);
   try {
-    this->m_left_paddle = des.getInt();
-    this->m_right_paddle = des.getInt();
-    this->m_frame_number = des.getInt();
-    this->m_episode_frame_number = des.getInt();
-    this->m_mode = des.getInt();
-    this->m_difficulty = des.getInt();
+    int first = des.getInt();
+    if (first == kStateFormatV2) {
+      for (int i = 0; i < 4; i++) {
+        this->m_paddle[i] = des.getInt();
+      }
+      this->m_frame_number = des.getInt();
+      this->m_episode_frame_number = des.getInt();
+      this->m_mode = des.getInt();
+      this->m_difficulty = des.getInt();
+      this->m_num_players = des.getInt();
+      this->m_num_started_players = des.getInt();
+      if (m_num_players < 1 || m_num_players > 4 || m_num_started_players < 1 ||
+          m_num_started_players > 4) {
+        throw "invalid number of players";
+      }
+      for (int& lives : this->m_start_lives) {
+        lives = des.getInt();
+      }
+    } else {
+      // Legacy (pre-multiplayer) format: two paddle values, no player count.
+      this->m_paddle[0] = first;
+      this->m_paddle[1] = des.getInt();
+      this->m_paddle[2] = PADDLE_DEFAULT_VALUE;
+      this->m_paddle[3] = PADDLE_DEFAULT_VALUE;
+      this->m_frame_number = des.getInt();
+      this->m_episode_frame_number = des.getInt();
+      this->m_mode = des.getInt();
+      this->m_difficulty = des.getInt();
+      this->m_num_players = 1;
+      startGame();
+    }
     this->m_serialized_state = des.getString();
     this->m_paddle_min = des.getInt();
     this->m_paddle_max = des.getInt();
@@ -90,20 +130,38 @@ void ALEState::load(OSystem* osystem, RomSettings* settings, Random* rng, std::s
     if (rng_included) {
       rng->loadState(deser);
     }
+    // Multiplayer-only settings follow the historic format (see save()).
+    if (rhs.m_num_started_players > 1) {
+      settings->loadMultiplayerState(deser);
+    } else {
+      settings->resetMultiplayerState();
+    }
   } catch (const char*) {
     // The Deserializer reports truncated or corrupt data by throwing a C string.
     throw std::runtime_error(incompatible);
   }
 
   // Copy over other member variables
-  m_left_paddle = rhs.m_left_paddle;
-  m_right_paddle = rhs.m_right_paddle;
+  for (int i = 0; i < 4; i++) {
+    m_paddle[i] = rhs.m_paddle[i];
+  }
   m_paddle_min = rhs.m_paddle_min;
   m_paddle_max = rhs.m_paddle_max;
   m_frame_number = rhs.m_frame_number;
   m_episode_frame_number = rhs.m_episode_frame_number;
   m_mode = rhs.m_mode;
   m_difficulty = rhs.m_difficulty;
+  m_num_players = rhs.m_num_players;
+  m_num_started_players = rhs.m_num_started_players;
+  m_start_lives = rhs.m_start_lives;
+
+  // Paddles 2 and 3 are only driven by multiplayer actions, so restoring a
+  // single-player state must also undo any multiplayer play before it (the
+  // paddle events are not part of the state). In single-player use they are
+  // already in this state, so this changes nothing there.
+  if (m_num_started_players == 1) {
+    releaseMultiplayerPaddles(osystem->event());
+  }
 }
 
 ALEState ALEState::save(OSystem* osystem, RomSettings* settings, std::optional<Random*> rng,
@@ -116,6 +174,12 @@ ALEState ALEState::save(OSystem* osystem, RomSettings* settings, std::optional<R
   ser.putBool(rng.has_value());
   if (rng.has_value()) {
     rng.value()->saveState(ser);
+  }
+  // Multiplayer-only settings go last, and only in states of multiplayer games, so that
+  // single-player states are identical to those of releases without
+  // multiplayer support.
+  if (m_num_started_players > 1) {
+    settings->saveMultiplayerState(ser);
   }
 
   // Now make a copy of this state, also storing the emulator serialization
@@ -132,12 +196,31 @@ void ALEState::resetEpisodeFrameNumber() { m_episode_frame_number = 0; }
 std::string ALEState::serialize() {
   Serializer ser;
 
-  ser.putInt(this->m_left_paddle);
-  ser.putInt(this->m_right_paddle);
-  ser.putInt(this->m_frame_number);
-  ser.putInt(this->m_episode_frame_number);
-  ser.putInt(this->m_mode);
-  ser.putInt(this->m_difficulty);
+  if (this->m_num_players == 1 && this->m_num_started_players == 1) {
+    // Single-player states keep the legacy format, so they are byte-identical
+    // to (and exchangeable with) those of releases without multiplayer support.
+    // Paddles 2 and 3 are only driven in multiplayer modes.
+    ser.putInt(this->m_paddle[0]);
+    ser.putInt(this->m_paddle[1]);
+    ser.putInt(this->m_frame_number);
+    ser.putInt(this->m_episode_frame_number);
+    ser.putInt(this->m_mode);
+    ser.putInt(this->m_difficulty);
+  } else {
+    ser.putInt(kStateFormatV2);
+    for (int i = 0; i < 4; i++) {
+      ser.putInt(this->m_paddle[i]);
+    }
+    ser.putInt(this->m_frame_number);
+    ser.putInt(this->m_episode_frame_number);
+    ser.putInt(this->m_mode);
+    ser.putInt(this->m_difficulty);
+    ser.putInt(this->m_num_players);
+    ser.putInt(this->m_num_started_players);
+    for (int lives : this->m_start_lives) {
+      ser.putInt(lives);
+    }
+  }
   ser.putString(this->m_serialized_state);
   ser.putInt(this->m_paddle_min);
   ser.putInt(this->m_paddle_max);
@@ -154,20 +237,44 @@ int ALEState::calcPaddleResistance(int x_val) {
 
 void ALEState::resetPaddles(Event* event) {
   int paddle_default = (m_paddle_min + m_paddle_max) / 2;
-  setPaddles(event, paddle_default, paddle_default);
+  if (m_num_started_players == 1) {
+    // Single-player modes only drive paddles 0 and 1. Paddles 2 and 3 are put
+    // back to their power-on state (resistance 0, as the Event constructor
+    // sets it) rather than centred: their resistance changes what paddle games
+    // read from INPT2/INPT3, so a multiplayer episode played earlier on this
+    // interface must not leak into single-player emulation.
+    setPaddle(event, paddle_default, 0);
+    setPaddle(event, paddle_default, 1);
+    releaseMultiplayerPaddles(event);
+  } else {
+    // Multiplayer modes centre all four paddles, matching Multi-Agent-ALE.
+    for (int i = 0; i < 4; i++) {
+      setPaddle(event, paddle_default, i);
+    }
+  }
 }
 
-void ALEState::setPaddles(Event* event, int left, int right) {
-  m_left_paddle = left;
-  m_right_paddle = right;
+void ALEState::releaseMultiplayerPaddles(Event* event) {
+  m_paddle[2] = PADDLE_DEFAULT_VALUE;
+  m_paddle[3] = PADDLE_DEFAULT_VALUE;
+  event->set(Event::PaddleTwoResistance, 0);
+  event->set(Event::PaddleThreeResistance, 0);
+}
+
+void ALEState::setPaddle(Event* event, int paddle_val, int paddle_num) {
+  m_paddle[paddle_num] = paddle_val;
 
   // Compute the "resistance" (this is for vestigal clarity)
-  int left_resistance = calcPaddleResistance(m_left_paddle);
-  int right_resistance = calcPaddleResistance(m_right_paddle);
+  int resistance = calcPaddleResistance(paddle_val);
 
+  Event::Type paddle_resists[] = {
+    Event::PaddleZeroResistance,
+    Event::PaddleOneResistance,
+    Event::PaddleTwoResistance,
+    Event::PaddleThreeResistance
+  };
   // Update the events with the new resistances
-  event->set(Event::PaddleZeroResistance, left_resistance);
-  event->set(Event::PaddleOneResistance, right_resistance);
+  event->set(paddle_resists[paddle_num], resistance);
 }
 
 void ALEState::setPaddleLimits(int paddle_min_val, int paddle_max_val) {
@@ -177,129 +284,44 @@ void ALEState::setPaddleLimits(int paddle_min_val, int paddle_max_val) {
   // paddle update and the positions will be clamped to the new min/max.
 }
 
-/* *********************************************************************
- *  Updates the positions of the paddles, and sets an event for
- *  updating the corresponding paddle's resistance
- * ********************************************************************/
-void ALEState::updatePaddlePositions(Event* event, int delta_left,
-                                     int delta_right) {
-  // Cap paddle outputs
+namespace {
+// The switches held by each PLAYER_A action, indexed by the action value.
+enum Switch { UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, FIRE = 16 };
+constexpr int kActionSwitches[] = {
+    0, FIRE, UP, RIGHT, LEFT, DOWN,
+    UP | RIGHT, UP | LEFT, DOWN | RIGHT, DOWN | LEFT,
+    UP | FIRE, RIGHT | FIRE, LEFT | FIRE, DOWN | FIRE,
+    UP | RIGHT | FIRE, UP | LEFT | FIRE, DOWN | RIGHT | FIRE, DOWN | LEFT | FIRE};
 
-  m_left_paddle += delta_left;
-  if (m_left_paddle < m_paddle_min) {
-    m_left_paddle = m_paddle_min;
-  }
-  if (m_left_paddle > m_paddle_max) {
-    m_left_paddle = m_paddle_max;
-  }
+int switchesOf(int action) {
+  return action >= PLAYER_A_NOOP && action <= PLAYER_A_DOWNLEFTFIRE ? kActionSwitches[action] : 0;
+}
+}  // namespace
 
-  m_right_paddle += delta_right;
-  if (m_right_paddle < m_paddle_min) {
-    m_right_paddle = m_paddle_min;
-  }
-  if (m_right_paddle > m_paddle_max) {
-    m_right_paddle = m_paddle_max;
-  }
+void ALEState::applyPaddle(Event* event, int player, int action, float strength) {
+  static constexpr Event::Type kFire[] = {Event::PaddleZeroFire, Event::PaddleOneFire,
+                                          Event::PaddleTwoFire, Event::PaddleThreeFire};
+  const int held = switchesOf(action);
+  int delta = 0;
+  if (held & RIGHT) delta = static_cast<int>(-PADDLE_DELTA * fabs(strength));
+  else if (held & LEFT) delta = static_cast<int>(PADDLE_DELTA * fabs(strength));
 
-  // Now set the paddle to their new value
-  setPaddles(event, m_left_paddle, m_right_paddle);
+  setPaddle(event, std::min(std::max(m_paddle[player] + delta, m_paddle_min), m_paddle_max), player);
+  if (held & FIRE) event->set(kFire[player], 1);
+  if (action == RESET) event->set(Event::ConsoleReset, 1);
 }
 
-void ALEState::applyActionPaddles(Event* event,
-                                  int player_a_action, float paddle_a_strength,
-                                  int player_b_action, float paddle_b_strength) {
-  // Reset keys
-  resetKeys(event);
-
-  int delta_a = 0;
-  int delta_b = 0;
-  switch (player_a_action) {
-    case PLAYER_A_RIGHT:
-    case PLAYER_A_RIGHTFIRE:
-    case PLAYER_A_UPRIGHT:
-    case PLAYER_A_DOWNRIGHT:
-    case PLAYER_A_UPRIGHTFIRE:
-    case PLAYER_A_DOWNRIGHTFIRE:
-      delta_a = static_cast<int>(-PADDLE_DELTA * fabs(paddle_a_strength));
-      break;
-
-    case PLAYER_A_LEFT:
-    case PLAYER_A_LEFTFIRE:
-    case PLAYER_A_UPLEFT:
-    case PLAYER_A_DOWNLEFT:
-    case PLAYER_A_UPLEFTFIRE:
-    case PLAYER_A_DOWNLEFTFIRE:
-      delta_a = static_cast<int>(PADDLE_DELTA * fabs(paddle_a_strength));
-      break;
-
-    default:
-      break;
+void ALEState::applyJoystick(Event* event, int player, int action) {
+  static constexpr Event::Type kEvents[2][5] = {
+      {Event::JoystickZeroUp, Event::JoystickZeroDown, Event::JoystickZeroLeft,
+       Event::JoystickZeroRight, Event::JoystickZeroFire},
+      {Event::JoystickOneUp, Event::JoystickOneDown, Event::JoystickOneLeft,
+       Event::JoystickOneRight, Event::JoystickOneFire}};
+  const int held = switchesOf(action);
+  for (int i = 0; i < 5; i++) {
+    if (held & (1 << i)) event->set(kEvents[player][i], 1);
   }
-
-  switch (player_b_action) {
-    case PLAYER_B_RIGHT:
-    case PLAYER_B_RIGHTFIRE:
-    case PLAYER_B_UPRIGHT:
-    case PLAYER_B_DOWNRIGHT:
-    case PLAYER_B_UPRIGHTFIRE:
-    case PLAYER_B_DOWNRIGHTFIRE:
-      delta_b = static_cast<int>(-PADDLE_DELTA * fabs(paddle_b_strength));
-      break;
-
-    case PLAYER_B_LEFT:
-    case PLAYER_B_LEFTFIRE:
-    case PLAYER_B_UPLEFT:
-    case PLAYER_B_DOWNLEFT:
-    case PLAYER_B_UPLEFTFIRE:
-    case PLAYER_B_DOWNLEFTFIRE:
-      delta_b = static_cast<int>(PADDLE_DELTA * fabs(paddle_b_strength));
-      break;
-
-    default:
-      break;
-  }
-
-  // Now update the paddle positions
-  updatePaddlePositions(event, delta_a, delta_b);
-
-  // Handle reset
-  if (player_a_action == RESET || player_b_action == RESET)
-    event->set(Event::ConsoleReset, 1);
-
-  // Now add the fire event
-  switch (player_a_action) {
-    case PLAYER_A_FIRE:
-    case PLAYER_A_UPFIRE:
-    case PLAYER_A_RIGHTFIRE:
-    case PLAYER_A_LEFTFIRE:
-    case PLAYER_A_DOWNFIRE:
-    case PLAYER_A_UPRIGHTFIRE:
-    case PLAYER_A_UPLEFTFIRE:
-    case PLAYER_A_DOWNRIGHTFIRE:
-    case PLAYER_A_DOWNLEFTFIRE:
-      event->set(Event::PaddleZeroFire, 1);
-      break;
-    default:
-      // Nothing
-      break;
-  }
-
-  switch (player_b_action) {
-    case PLAYER_B_FIRE:
-    case PLAYER_B_UPFIRE:
-    case PLAYER_B_RIGHTFIRE:
-    case PLAYER_B_LEFTFIRE:
-    case PLAYER_B_DOWNFIRE:
-    case PLAYER_B_UPRIGHTFIRE:
-    case PLAYER_B_UPLEFTFIRE:
-    case PLAYER_B_DOWNRIGHTFIRE:
-    case PLAYER_B_DOWNLEFTFIRE:
-      event->set(Event::PaddleOneFire, 1);
-      break;
-    default:
-      // Nothing
-      break;
-  }
+  if (action == RESET) event->set(Event::ConsoleReset, 1);
 }
 
 void ALEState::pressSelect(Event* event) {
@@ -314,168 +336,6 @@ void ALEState::setDifficultySwitches(Event* event, unsigned int value) {
   event->set(Event::ConsoleLeftDifficultyB, !(value & 1));
   event->set(Event::ConsoleRightDifficultyA, (value & 2) >> 1);
   event->set(Event::ConsoleRightDifficultyB, !((value & 2) >> 1));
-}
-
-void ALEState::applyActionJoysticks(Event* event,
-                                    int player_a_action, int player_b_action) {
-  // Reset keys
-  resetKeys(event);
-  switch (player_a_action) {
-    case PLAYER_A_NOOP:
-      break;
-    case PLAYER_A_FIRE:
-      event->set(Event::JoystickZeroFire, 1);
-      break;
-    case PLAYER_A_UP:
-      event->set(Event::JoystickZeroUp, 1);
-      break;
-    case PLAYER_A_RIGHT:
-      event->set(Event::JoystickZeroRight, 1);
-      break;
-    case PLAYER_A_LEFT:
-      event->set(Event::JoystickZeroLeft, 1);
-      break;
-    case PLAYER_A_DOWN:
-      event->set(Event::JoystickZeroDown, 1);
-      break;
-    case PLAYER_A_UPRIGHT:
-      event->set(Event::JoystickZeroUp, 1);
-      event->set(Event::JoystickZeroRight, 1);
-      break;
-    case PLAYER_A_UPLEFT:
-      event->set(Event::JoystickZeroUp, 1);
-      event->set(Event::JoystickZeroLeft, 1);
-      break;
-    case PLAYER_A_DOWNRIGHT:
-      event->set(Event::JoystickZeroDown, 1);
-      event->set(Event::JoystickZeroRight, 1);
-      break;
-    case PLAYER_A_DOWNLEFT:
-      event->set(Event::JoystickZeroDown, 1);
-      event->set(Event::JoystickZeroLeft, 1);
-      break;
-    case PLAYER_A_UPFIRE:
-      event->set(Event::JoystickZeroUp, 1);
-      event->set(Event::JoystickZeroFire, 1);
-      break;
-    case PLAYER_A_RIGHTFIRE:
-      event->set(Event::JoystickZeroRight, 1);
-      event->set(Event::JoystickZeroFire, 1);
-      break;
-    case PLAYER_A_LEFTFIRE:
-      event->set(Event::JoystickZeroLeft, 1);
-      event->set(Event::JoystickZeroFire, 1);
-      break;
-    case PLAYER_A_DOWNFIRE:
-      event->set(Event::JoystickZeroDown, 1);
-      event->set(Event::JoystickZeroFire, 1);
-      break;
-    case PLAYER_A_UPRIGHTFIRE:
-      event->set(Event::JoystickZeroUp, 1);
-      event->set(Event::JoystickZeroRight, 1);
-      event->set(Event::JoystickZeroFire, 1);
-      break;
-    case PLAYER_A_UPLEFTFIRE:
-      event->set(Event::JoystickZeroUp, 1);
-      event->set(Event::JoystickZeroLeft, 1);
-      event->set(Event::JoystickZeroFire, 1);
-      break;
-    case PLAYER_A_DOWNRIGHTFIRE:
-      event->set(Event::JoystickZeroDown, 1);
-      event->set(Event::JoystickZeroRight, 1);
-      event->set(Event::JoystickZeroFire, 1);
-      break;
-    case PLAYER_A_DOWNLEFTFIRE:
-      event->set(Event::JoystickZeroDown, 1);
-      event->set(Event::JoystickZeroLeft, 1);
-      event->set(Event::JoystickZeroFire, 1);
-      break;
-    case RESET:
-      event->set(Event::ConsoleReset, 1);
-      Logger::Info << "Sending Reset...\n";
-      break;
-    default:
-      Logger::Error << "Invalid Player A Action: " << player_a_action << "\n";
-      std::exit(-1);
-  }
-  switch (player_b_action) {
-    case PLAYER_B_NOOP:
-      break;
-    case PLAYER_B_FIRE:
-      event->set(Event::JoystickOneFire, 1);
-      break;
-    case PLAYER_B_UP:
-      event->set(Event::JoystickOneUp, 1);
-      break;
-    case PLAYER_B_RIGHT:
-      event->set(Event::JoystickOneRight, 1);
-      break;
-    case PLAYER_B_LEFT:
-      event->set(Event::JoystickOneLeft, 1);
-      break;
-    case PLAYER_B_DOWN:
-      event->set(Event::JoystickOneDown, 1);
-      break;
-    case PLAYER_B_UPRIGHT:
-      event->set(Event::JoystickOneUp, 1);
-      event->set(Event::JoystickOneRight, 1);
-      break;
-    case PLAYER_B_UPLEFT:
-      event->set(Event::JoystickOneUp, 1);
-      event->set(Event::JoystickOneLeft, 1);
-      break;
-    case PLAYER_B_DOWNRIGHT:
-      event->set(Event::JoystickOneDown, 1);
-      event->set(Event::JoystickOneRight, 1);
-      break;
-    case PLAYER_B_DOWNLEFT:
-      event->set(Event::JoystickOneDown, 1);
-      event->set(Event::JoystickOneLeft, 1);
-      break;
-    case PLAYER_B_UPFIRE:
-      event->set(Event::JoystickOneUp, 1);
-      event->set(Event::JoystickOneFire, 1);
-      break;
-    case PLAYER_B_RIGHTFIRE:
-      event->set(Event::JoystickOneRight, 1);
-      event->set(Event::JoystickOneFire, 1);
-      break;
-    case PLAYER_B_LEFTFIRE:
-      event->set(Event::JoystickOneLeft, 1);
-      event->set(Event::JoystickOneFire, 1);
-      break;
-    case PLAYER_B_DOWNFIRE:
-      event->set(Event::JoystickOneDown, 1);
-      event->set(Event::JoystickOneFire, 1);
-      break;
-    case PLAYER_B_UPRIGHTFIRE:
-      event->set(Event::JoystickOneUp, 1);
-      event->set(Event::JoystickOneRight, 1);
-      event->set(Event::JoystickOneFire, 1);
-      break;
-    case PLAYER_B_UPLEFTFIRE:
-      event->set(Event::JoystickOneUp, 1);
-      event->set(Event::JoystickOneLeft, 1);
-      event->set(Event::JoystickOneFire, 1);
-      break;
-    case PLAYER_B_DOWNRIGHTFIRE:
-      event->set(Event::JoystickOneDown, 1);
-      event->set(Event::JoystickOneRight, 1);
-      event->set(Event::JoystickOneFire, 1);
-      break;
-    case PLAYER_B_DOWNLEFTFIRE:
-      event->set(Event::JoystickOneDown, 1);
-      event->set(Event::JoystickOneLeft, 1);
-      event->set(Event::JoystickOneFire, 1);
-      break;
-    case RESET:
-      event->set(Event::ConsoleReset, 1);
-      Logger::Info << "Sending Reset...\n";
-      break;
-    default:
-      Logger::Error << "Invalid Player B Action: " << player_b_action << "\n";
-      std::exit(-1);
-  }
 }
 
 /* ***************************************************************************
@@ -499,6 +359,8 @@ void ALEState::resetKeys(Event* event) {
   // also reset paddle fire
   event->set(Event::PaddleZeroFire, 0);
   event->set(Event::PaddleOneFire, 0);
+  event->set(Event::PaddleTwoFire, 0);
+  event->set(Event::PaddleThreeFire, 0);
 
   // Set the difficulty switches accordingly for this time step.
   setDifficultySwitches(event, m_difficulty);
@@ -506,11 +368,14 @@ void ALEState::resetKeys(Event* event) {
 
 bool ALEState::equals(ALEState& rhs) {
   return (rhs.m_serialized_state == this->m_serialized_state &&
-          rhs.m_left_paddle == this->m_left_paddle &&
-          rhs.m_right_paddle == this->m_right_paddle &&
+          std::equal(rhs.m_paddle,rhs.m_paddle+4,this->m_paddle) &&
           rhs.m_frame_number == this->m_frame_number &&
           rhs.m_episode_frame_number == this->m_episode_frame_number &&
-          rhs.m_mode == this->m_mode && rhs.m_difficulty == this->m_difficulty);
+          rhs.m_mode == this->m_mode &&
+          rhs.m_difficulty == this->m_difficulty &&
+          rhs.m_num_players == this->m_num_players &&
+          rhs.m_num_started_players == this->m_num_started_players &&
+          rhs.m_start_lives == this->m_start_lives);
 }
 
 }  // namespace ale

@@ -32,10 +32,21 @@
 #include "ale/common/Log.hpp"
 #include "ale/common/ScreenExporter.hpp"
 
+#include <array>
 #include <cstddef>
 #include <memory>
 
 namespace ale {
+
+inline constexpr size_t kMaxPlayers = 4;
+
+/** One player's input: a PLAYER_A action whatever the player, plus a paddle strength. */
+struct PlayerInput {
+  Action action = PLAYER_A_NOOP;
+  float paddle_strength = 1.0f;
+};
+using PlayerInputs = std::array<PlayerInput, kMaxPlayers>;    // indexed by player
+using PlayerRewards = std::array<reward_t, kMaxPlayers>;
 
 class StellaEnvironment {
  public:
@@ -55,8 +66,7 @@ class StellaEnvironment {
 
   /** Sets the last applied actions, which sticky actions repeat, to NOOP as reset() does. */
   void clearStickyActions() {
-    m_player_a_action = PLAYER_A_NOOP;
-    m_player_b_action = PLAYER_B_NOOP;
+    for (PlayerInput& input : m_inputs) input.action = PLAYER_A_NOOP;
   }
 
   /** Applies the given actions (e.g. updating paddle positions when the paddle is used)
@@ -65,16 +75,7 @@ class StellaEnvironment {
    *  Note that the post-act() frame number might not correspond to the pre-act() frame
    *  number plus the frame skip.
    */
-  reward_t act(Action player_a_action, Action player_b_action,
-               float paddle_a_strength = 1.0, float paddle_b_strength = 1.0);
-
-  /** Applies the given continuous actions (e.g. updating paddle positions when
-   * the paddle is used) and performs one simulation step in Stella. Returns the
-   * resultant reward. When frame skip is set to > 1, up the corresponding
-   * number of simulation steps are performed.  Note that the post-act() frame
-   * number might not correspond to the pre-act() frame number plus the frame
-   * skip.
-   */
+  PlayerRewards act(const PlayerInputs& inputs);
 
   /** This functions emulates a push on the reset button of the console */
   void softReset();
@@ -137,18 +138,12 @@ class StellaEnvironment {
   std::unique_ptr<StellaEnvironmentWrapper> getWrapper();
 
  private:
-  /** This applies an action exactly one time step. Helper function to act(). */
-  reward_t oneStepAct(Action player_a_action, Action player_b_action,
-                      float paddle_a_strength, float paddle_b_strength);
-
-  /** Actually emulates the emulator for a given number of steps. */
-  void emulate(Action player_a_action, Action player_b_action,
-               float paddle_a_strength, float paddle_b_strength,
-               size_t num_steps = 1);
-
   /** Drops illegal actions, such as the fire button in skiing. Note that this is different
    *   from the minimal set of actions. */
-  void noopIllegalActions(Action& player_a_action, Action& player_b_action);
+  Action legalOrNoop(Action action) const;
+
+  /** Runs the emulator for a given number of steps with the given inputs held. */
+  void emulate(const PlayerInputs& inputs, size_t num_steps = 1);
 
   /** Processes the current emulator screen and saves it in m_screen */
   void processScreen();
@@ -183,12 +178,7 @@ class StellaEnvironment {
   int m_reward_min;                // Minimum reward value
   int m_reward_max;                // Maximum reward value
 
-  // The last actions taken by our players
-  Action m_player_a_action, m_player_b_action;
-  float m_paddle_a_strength, m_paddle_b_strength;
-  float m_player_a_r, m_player_b_r;
-  float m_player_a_theta, m_player_b_theta;
-  float m_player_a_fire, m_player_b_fire;
+  PlayerInputs m_inputs;  // The last applied inputs, which sticky actions repeat
 };
 
 }  // namespace ale
