@@ -818,6 +818,34 @@ class TestVectorEnv:
         ale_envs.close()
 
 
+@pytest.mark.parametrize("env_id", ["ALE/Skiing-v5", "ALE/LostLuggage-v5"])
+def test_continuous_actions_without_fire(env_id):
+    """Games without a FIRE action must still steer the way the joystick points."""
+    env = gym.wrappers.AtariPreprocessing(
+        gym.make(env_id, continuous=True, **TestVectorEnv.disable_env_args),
+        **TestVectorEnv.disable_preprocessing_args,
+    )
+    envs = gym.make_vec(
+        env_id, 1, continuous=True, stack_num=1, **TestVectorEnv.disable_vector_args
+    )
+    env.reset(seed=123)
+    envs.reset(seed=123)
+
+    # every direction and a centred stick, first without and then with fire
+    stick = [(1.0, theta) for theta in np.arange(8) * np.pi / 4] + [(0.0, 0.0)]
+    for fire in (0.0, 1.0):
+        for radius, theta in stick:
+            action = np.array([radius, theta, fire], dtype=np.float32)
+            for t in range(5):
+                obs, reward, *_ = env.step(action)
+                vec_obs, vec_reward, *_ = envs.step(action[None])
+                assert obs_equivalence(obs, vec_obs[0, 0], (radius, theta, fire, t))
+                assert reward == vec_reward[0]
+
+    env.close()
+    envs.close()
+
+
 @pytest.mark.parametrize("num_envs", [3, 16])
 def test_parallel_construction_matches_serial(num_envs, rollout_length=200):
     """Envs built by several threads must behave exactly like envs built by one.
