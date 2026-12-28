@@ -701,6 +701,27 @@ def test_rng_output_matches_std_mt19937(game, seed, system_seed):
     )
 
 
+def test_system_random_seed_default(tetris_rom_path):
+    """The emulator's RNG follows ``random_seed`` unless ``system_random_seed`` is set."""
+
+    def loaded_state(**seeds):
+        ale = ale_py.ALEInterface()
+        for key, value in seeds.items():
+            ale.setInt(key, value)
+        ale.loadROM(tetris_rom_path)
+        # The system RNG's state is part of every saved state, unlike random_seed's
+        return ale.cloneState(include_rng=False).__getstate__()
+
+    assert loaded_state(random_seed=0) == loaded_state(random_seed=0)
+    assert loaded_state(random_seed=0) != loaded_state(random_seed=1)
+    # Unseeded environments differ, even if they are created within the same second
+    assert loaded_state() != loaded_state()
+    # An explicit value is used as is
+    assert loaded_state(random_seed=0, system_random_seed=5) == loaded_state(
+        random_seed=1, system_random_seed=5
+    )
+
+
 @pytest.mark.skipif(ale_py.SDL_SUPPORT is False, reason="SDL is disabled")
 def test_display_screen(ale, tetris_rom_path):
     os.environ["SDL_VIDEODRIVER"] = "dummy"

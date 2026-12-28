@@ -391,9 +391,9 @@ void Settings::setDefaultSettings() {
 
     // Stella settings
     stringSettings.insert(std::pair<std::string, std::string>("cpu", "low")); // Reduce CPU emulation fidelity for speed
-    // Random seed for ale::stella::System.
-    // This random seed should be fixed to enable full determinism in the ALE
-    intSettings.insert(std::pair<std::string, int>("system_random_seed", 4753849));
+    // Random seed for ale::stella::System, i.e., the RIOT timer and power-on RAM.
+    // -1 derives it from random_seed, so fixing random_seed alone makes ALE deterministic
+    intSettings.insert(std::pair<std::string, int>("system_random_seed", -1));
 
     // Controller settings
     intSettings.insert(std::pair<std::string, int>("max_num_frames", 0));

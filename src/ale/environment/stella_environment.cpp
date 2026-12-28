@@ -21,6 +21,7 @@
 #include <sstream>
 #include <cstring>
 #include <optional>
+#include <random>
 
 #include "ale/common/SoundRaw.hxx"
 #include "ale/emucore/System.hxx"
@@ -52,15 +53,11 @@ StellaEnvironment::StellaEnvironment(OSystem* osystem, RomSettings* settings)
   m_cartridge_md5 = m_osystem->console().properties().get(Cartridge_MD5);
 
   // Initialize RNG
-  int32_t seed;
-  if (m_osystem->settings().getInt("random_seed") == -1) {
-    seed = time(NULL);
-    m_random.seed((uint32_t)seed);
-  } else {
-    seed = m_osystem->settings().getInt("random_seed");
-    assert(seed >= 0);
-    m_random.seed((uint32_t)seed);
-  }
+  const int32_t random_seed = m_osystem->settings().getInt("random_seed");
+  assert(random_seed >= -1);
+  const uint32_t seed = random_seed == -1 ? std::random_device{}()
+                                          : static_cast<uint32_t>(random_seed);
+  m_random.seed(seed);
   Logger::Info << "Random seed is " << seed << std::endl;
 
   // Set current mode to the ROM's default mode
