@@ -14,3 +14,6 @@
 *.java text
 *.txt text
 *.md text
+
+# Windows checkouts must keep LF, or bash fails on the carriage returns.
+*.sh text eol=lf

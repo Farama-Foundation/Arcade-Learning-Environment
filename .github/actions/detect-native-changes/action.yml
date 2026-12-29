@@ -1,0 +1,18 @@
+name: Detect native changes
+description: >-
+  Report whether a pull request changes anything that can affect the builds or
+  tests. Needs a checkout with `fetch-depth: 2`. Always true outside pull requests.
+
+outputs:
+  native:
+    description: "'false' only if every changed file is documentation or unrelated automation"
+    value: ${{ steps.detect.outputs.native }}
+
+runs:
+  using: composite
+  steps:
+    - id: detect
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+      run: .github/actions/detect-native-changes/detect.sh

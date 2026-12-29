@@ -20,9 +20,29 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A new push to a pull request replaces its unfinished run. Other events never share a group.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    name: Detect native changes
+    runs-on: ubuntu-latest
+    outputs:
+      native: ${{ steps.changes.outputs.native }}
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 2
+    - id: changes
+      uses: ./.github/actions/detect-native-changes
+
   thread-sanitizer:
     name: "Thread Sanitizer"
+    needs: changes
+    # Run unless there is definitely nothing to check: a skipped check counts as passing.
+    if: ${{ !cancelled() && needs.changes.outputs.native != 'false' }}
     runs-on: ubuntu-latest
 
     env:
@@ -50,6 +70,9 @@ jobs:
 
   address-sanitizer:
     name: "Address Sanitizer + UBSan"
+    needs: changes
+    # Run unless there is definitely nothing to check: a skipped check counts as passing.
+    if: ${{ !cancelled() && needs.changes.outputs.native != 'false' }}
     runs-on: ubuntu-latest
 
     env:
@@ -77,6 +100,9 @@ jobs:
 
   valgrind-memcheck:
     name: "Valgrind Memcheck"
+    needs: changes
+    # Run unless there is definitely nothing to check: a skipped check counts as passing.
+    if: ${{ !cancelled() && needs.changes.outputs.native != 'false' }}
     runs-on: ubuntu-latest
 
     env:
