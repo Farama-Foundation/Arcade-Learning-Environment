@@ -44,20 +44,14 @@ class StellaEnvironment {
   /** Resets the system to its start state. */
   void reset();
 
-  /** Returns a copy of the current environment state. Note that by default this **does**
-   * include the PNRG for sticky actions. You can optionally include the PRNG by setting
-   * `include_rng` to true. For planning you probably want to disable
-   * sticky actions. The emulator is fully deterministic. */
+  /** Returns a copy of the current environment state. With sticky actions enabled,
+   *  the last inputs are saved even when the RNG is not. */
   ALEState cloneState(bool include_rng = false);
-  /** Restores a previously saved copy of the state. The last applied actions, which
-   *  sticky actions repeat, are not part of it and keep their current values. */
+  /** Restores a previously saved copy of the state. */
   void restoreState(const ALEState&);
 
   /** Sets the last applied actions, which sticky actions repeat, to NOOP as reset() does. */
-  void clearStickyActions() {
-    m_player_a_action = PLAYER_A_NOOP;
-    m_player_b_action = PLAYER_B_NOOP;
-  }
+  void clearStickyActions() { m_sticky_actions = {}; }
 
   /** Applies the given actions (e.g. updating paddle positions when the paddle is used)
    *  and performs one simulation step in Stella. Returns the resultant reward. When
@@ -184,8 +178,7 @@ class StellaEnvironment {
   int m_reward_max;                // Maximum reward value
 
   // The last actions taken by our players
-  Action m_player_a_action, m_player_b_action;
-  float m_paddle_a_strength, m_paddle_b_strength;
+  ALEState::StickyActions m_sticky_actions;
   float m_player_a_r, m_player_b_r;
   float m_player_a_theta, m_player_b_theta;
   float m_player_a_fire, m_player_b_fire;

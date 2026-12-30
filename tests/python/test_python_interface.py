@@ -359,6 +359,25 @@ def test_clone_restore_state_include_rng(ale, tetris_rom_path):
     assert not _all_equal(second_half, second_half_without_rng)
 
 
+@pytest.mark.parametrize("serialize", [False, True])
+def test_restore_repeats_the_saved_action(ale, tetris_rom_path, serialize):
+    """The first sticky frame after restoring must repeat LEFT, not the later RIGHT."""
+    ale.setInt("random_seed", 6)
+    ale.setFloat("repeat_action_probability", 0.25)
+    ale.loadROM(tetris_rom_path)
+    ale.reset_game()
+    for _ in range(3):
+        ale.act(ale_py.Action.LEFT)
+    state = ale.cloneState(include_rng=True)
+    if serialize:
+        state = ale_py.ALEState(state.serialize())
+
+    actions = [ale_py.Action.RIGHT] * 7
+    expected = _play(ale, actions)
+    ale.restoreState(state)
+    _assert_frames_equal(_play(ale, actions), expected)
+
+
 def test_clone_restore_system_state(ale, tetris_rom_path):
     ale.setInt("random_seed", 0)
     ale.setFloat("repeat_action_probability", 0.25)

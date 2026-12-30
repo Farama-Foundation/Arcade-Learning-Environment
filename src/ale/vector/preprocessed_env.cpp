@@ -155,10 +155,6 @@ void PreprocessedEnv::reset_console() {
         const ResetSnapshotPool::Entry& entry = reset_pool_.sample(pool_rng_);
         const long frame_number_before = ale_->getFrameNumber();
         ale_->restoreState(entry.state);
-        // The last applied action is not part of the snapshot. Clear it as
-        // reset_game() does, or the new episode could open by repeating the
-        // previous episode's final action under sticky actions.
-        ale_->environment->clearStickyActions();
         // Count the frames the real reset_game() would have, on top of undoing
         // the rewind to the snapshot's frame number.
         snapshot_frame_offset_ +=
