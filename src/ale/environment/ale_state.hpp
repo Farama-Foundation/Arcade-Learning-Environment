@@ -101,14 +101,20 @@ class ALEState {
   // Let StellaEnvironment access these methods: they are needed for emulation purposes
   friend class StellaEnvironment;
 
+  struct StickyActions {
+    Action player_a = PLAYER_A_NOOP, player_b = PLAYER_B_NOOP;
+    float strength_a = 0.0f, strength_b = 0.0f;
+  };
+
   // The two methods below are meant to be used by StellaEnvironment.
   // Restores the environment to a previously saved state.
   void load(stella::OSystem* osystem, RomSettings* settings, stella::Random* rng, std::string md5,
-            const ALEState& rhs);
+            const ALEState& rhs, StickyActions& actions);
 
   /** Returns a "copy" of the current state, including the information necessary to restore
    *  the emulator. The RNG can optionally be included in the state. */
-  ALEState save(stella::OSystem* osystem, RomSettings* settings, std::optional<stella::Random*> rng, std::string md5);
+  ALEState save(stella::OSystem* osystem, RomSettings* settings, std::optional<stella::Random*> rng,
+                std::string md5, const StickyActions* actions);
 
   /** Reset key presses */
   void resetKeys(stella::Event* event);

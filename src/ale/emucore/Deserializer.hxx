@@ -71,6 +71,7 @@ class Deserializer {
         bool getBool(void);
 
         bool isOpen(void) {return true;}
+        bool hasMore(void) {return myStream.peek() != std::char_traits<char>::eof();}
     private:
         // The stream to get the deserialized data from.
         std::stringstream myStream;

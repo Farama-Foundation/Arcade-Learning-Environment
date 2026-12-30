@@ -34,9 +34,7 @@ StellaEnvironment::StellaEnvironment(OSystem* osystem, RomSettings* settings)
       m_settings(settings),
       m_phosphor_blend(osystem),
       m_screen(m_osystem->console().mediaSource().height(),
-               m_osystem->console().mediaSource().width()),
-      m_player_a_action(PLAYER_A_NOOP),
-      m_player_b_action(PLAYER_B_NOOP) {
+               m_osystem->console().mediaSource().width()) {
   // Determine whether this is a paddle-based game
   if (m_osystem->console().properties().get(Controller_Left) == "PADDLES" ||
       m_osystem->console().properties().get(Controller_Right) == "PADDLES") {
@@ -128,11 +126,12 @@ void StellaEnvironment::reset() {
 
 ALEState StellaEnvironment::cloneState(bool include_rng) {
   std::optional<Random*> rng = include_rng ? std::make_optional(&m_random) : std::nullopt;
-  return m_state.save(m_osystem, m_settings, rng, m_cartridge_md5);
+  return m_state.save(m_osystem, m_settings, rng, m_cartridge_md5,
+                      m_repeat_action_probability > 0 ? &m_sticky_actions : nullptr);
 }
 
 void StellaEnvironment::restoreState(const ALEState& target_state) {
-  m_state.load(m_osystem, m_settings, &m_random, m_cartridge_md5, target_state);
+  m_state.load(m_osystem, m_settings, &m_random, m_cartridge_md5, target_state, m_sticky_actions);
   // m_ram and m_screen are cached copies refreshed inside act(); without these
   // calls getRAM() and getScreen() would return what the emulator showed before
   // the restore, until the next frame is emulated.
@@ -169,13 +168,13 @@ reward_t StellaEnvironment::act(Action player_a_action, Action player_b_action,
   for (size_t i = 0; i < m_frame_skip; i++) {
     // Stochastically drop actions, according to m_repeat_action_probability
     if (rng.nextDouble() >= m_repeat_action_probability) {
-      m_player_a_action = player_a_action;
-      m_paddle_a_strength = paddle_a_strength;
+      m_sticky_actions.player_a = player_a_action;
+      m_sticky_actions.strength_a = paddle_a_strength;
     }
     // @todo Possibly optimize by avoiding call to rand() when player B is "off" ?
     if (rng.nextDouble() >= m_repeat_action_probability) {
-      m_player_b_action = player_b_action;
-      m_paddle_b_strength = paddle_b_strength;
+      m_sticky_actions.player_b = player_b_action;
+      m_sticky_actions.strength_b = paddle_b_strength;
     }
 
     // If so desired, request one frame's worth of sound (this does nothing if recording
@@ -190,8 +189,8 @@ reward_t StellaEnvironment::act(Action player_a_action, Action player_b_action,
       m_screen_exporter->saveNext(m_screen);
 
     // Use the stored actions, which may or may not have changed this frame
-    sum_rewards += oneStepAct(m_player_a_action, m_player_b_action,
-                              m_paddle_a_strength, m_paddle_b_strength);
+    sum_rewards += oneStepAct(m_sticky_actions.player_a, m_sticky_actions.player_b,
+                              m_sticky_actions.strength_a, m_sticky_actions.strength_b);
 
     // Process audio for user queries (accounts for frame_skip)
     processAudio(i);
@@ -205,8 +204,7 @@ void StellaEnvironment::softReset() {
   emulate(RESET, PLAYER_B_NOOP, 1.0, 1.0, m_num_reset_steps);
 
   // Reset previous actions to NOOP for correct action repeating
-  m_player_a_action = PLAYER_A_NOOP;
-  m_player_b_action = PLAYER_B_NOOP;
+  clearStickyActions();
 }
 
 /** Applies the given actions (e.g. updating paddle positions when the paddle is used)

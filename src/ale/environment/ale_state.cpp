@@ -14,6 +14,7 @@
 
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -69,9 +70,23 @@ ALEState::ALEState(const std::string& serialized) {
   }
 }
 
+// Store the exact paddle strengths using the serializer's little-endian words.
+static int strengthBits(float strength) {
+  int bits;
+  static_assert(sizeof(bits) == sizeof(strength));
+  std::memcpy(&bits, &strength, sizeof(bits));
+  return bits;
+}
+
+static float strengthFromBits(int bits) {
+  float strength;
+  std::memcpy(&strength, &bits, sizeof(strength));
+  return strength;
+}
+
 /** Restores ALE to the given previously saved state. */
 void ALEState::load(OSystem* osystem, RomSettings* settings, Random* rng, std::string md5,
-                    const ALEState& rhs) {
+                    const ALEState& rhs, StickyActions& actions) {
   assert(rhs.m_serialized_state.length() > 0);
 
   // Deserialize the stored string into the emulator state
@@ -90,6 +105,11 @@ void ALEState::load(OSystem* osystem, RomSettings* settings, Random* rng, std::s
     if (rng_included) {
       rng->loadState(deser);
     }
+    // Older snapshots end after the optional RNG. Keep the current inputs for those.
+    if (deser.hasMore()) {
+      actions = {static_cast<Action>(deser.getInt()), static_cast<Action>(deser.getInt()),
+                 strengthFromBits(deser.getInt()), strengthFromBits(deser.getInt())};
+    }
   } catch (const char*) {
     // The Deserializer reports truncated or corrupt data by throwing a C string.
     throw std::runtime_error(incompatible);
@@ -107,7 +127,7 @@ void ALEState::load(OSystem* osystem, RomSettings* settings, Random* rng, std::s
 }
 
 ALEState ALEState::save(OSystem* osystem, RomSettings* settings, std::optional<Random*> rng,
-                        std::string md5) {
+                        std::string md5, const StickyActions* actions) {
   // Use the emulator's built-in serialization to save the state
   Serializer ser;
 
@@ -116,6 +136,12 @@ ALEState ALEState::save(OSystem* osystem, RomSettings* settings, std::optional<R
   ser.putBool(rng.has_value());
   if (rng.has_value()) {
     rng.value()->saveState(ser);
+  }
+  if (actions) {
+    ser.putInt(actions->player_a);
+    ser.putInt(actions->player_b);
+    ser.putInt(strengthBits(actions->strength_a));
+    ser.putInt(strengthBits(actions->strength_b));
   }
 
   // Now make a copy of this state, also storing the emulator serialization
